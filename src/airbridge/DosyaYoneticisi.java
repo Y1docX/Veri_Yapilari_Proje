@@ -54,4 +54,34 @@ public class DosyaYoneticisi {
             System.out.println("Ucus dosyasi yazma hatasi: " + e.getMessage());
         }
     }
+// Dosyaya yeni bir kayit eklemek icin (true parametresi silmeden altina eklemesini saglar)
+    public static void dosyayaSatirYaz(String dosyaAdi, String satir) {
+        try {
+            FileWriter fw = new FileWriter(dosyaAdi, true);
+            BufferedWriter bw = new BufferedWriter(fw);
+            
+            bw.write(satir);
+            bw.newLine(); // Alt satira gec
+            bw.close();
+        } catch (IOException e) {
+            System.out.println("Dosyaya yazarken hata olustu: " + e.getMessage());
+        }
+    }
+
+    // Dosyadaki tum verileri satir satir okuyup ekrana basmak icin
+    public static void dosyayiOku(String dosyaAdi) {
+        try {
+            FileReader fr = new FileReader(dosyaAdi);
+            BufferedReader br = new BufferedReader(fr);
+            
+            String okunanSatir = br.readLine();
+            while (okunanSatir != null) {
+                System.out.println(okunanSatir);
+                okunanSatir = br.readLine();
+            }
+            br.close();
+        } catch (IOException e) {
+            System.out.println("Dosya okuma hatasi: " + e.getMessage());
+        }
+    }    
 }

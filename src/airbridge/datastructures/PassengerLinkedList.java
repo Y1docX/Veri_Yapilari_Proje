@@ -28,6 +28,32 @@ public class PassengerLinkedList {
         gecici.next = yeniYolcu;
     }
 
+    // TC/pasaport no veya bilet no ile yolcuyu bulup listeden koparir
+    public boolean removePassenger(String aranan) {
+        if (head == null) {
+            return false;
+        }
+
+        // silinecek yolcu head ise head'i bir sonrakine kaydir
+        if (head.passengerId.equals(aranan) || head.ticketNumber.equals(aranan)) {
+            head = head.next;
+            return true;
+        }
+
+        // bir onceki dugumu tutarak ilerle ki baglantiyi atlatabilelim
+        PassengerNode onceki = head;
+        while (onceki.next != null) {
+            PassengerNode simdiki = onceki.next;
+            if (simdiki.passengerId.equals(aranan) || simdiki.ticketNumber.equals(aranan)) {
+                onceki.next = simdiki.next;
+                return true;
+            }
+            onceki = simdiki;
+        }
+
+        return false; // yolcu bulunamadi
+    }
+
     // Ucustaki tum yolculari alt alta ekrana yazdirir
     public void displayPassengers() {
         if (head == null) {

@@ -1,9 +1,13 @@
 package airbridge;
 
+import airbridge.datastructures.StaticArraysAndRunways;
+import airbridge.model.RunwayStatus;
+
 import java.util.Scanner;
 
 public class Main {
     static Scanner input = new Scanner(System.in);
+    static StaticArraysAndRunways pistler = new StaticArraysAndRunways(4);
 
     public static void main(String[] args) {
         // Program basladiginda ucuslar.abg ve yolcular.abg dosyalarini kontrol et/olustur
@@ -76,13 +80,47 @@ public class Main {
 
         switch (altSecim) {
             case 1:
+                pistler.displayRunways();
                 break;
             case 2:
+                pistDurumuDegistir();
                 break;
             case 3:
                 break;
             default:
                 break;
+        }
+    }
+
+    // kule gorevlisinden pist no ve yeni durumu alip pisti gunceller
+    public static void pistDurumuDegistir() {
+        pistler.displayRunways();
+        System.out.print("Pist no: ");
+        int pistNo = input.nextInt();
+
+        System.out.println("1 - Musait | 2 - Dolu | 3 - Bakimda");
+        System.out.print("Yeni durum: ");
+        int durumSecim = input.nextInt();
+
+        RunwayStatus yeniDurum;
+        String ucusKodu = "YOK";
+        if (durumSecim == 1) {
+            yeniDurum = RunwayStatus.MUSAIT;
+        } else if (durumSecim == 2) {
+            yeniDurum = RunwayStatus.DOLU;
+            System.out.print("Pistteki ucus kodu: ");
+            ucusKodu = input.next();
+        } else if (durumSecim == 3) {
+            yeniDurum = RunwayStatus.BAKIMDA;
+        } else {
+            System.out.println("Hatali secim yaptiniz!");
+            return;
+        }
+
+        if (pistler.updateRunwayStatus(pistNo, yeniDurum, ucusKodu)) {
+            System.out.println("Pist durumu guncellendi.");
+        } else {
+            System.out.println("Islem yapilamadi (pist yok veya bakimdaki pist dolu yapilamaz).");
         }
     }
 

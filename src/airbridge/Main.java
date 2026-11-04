@@ -1,13 +1,12 @@
 package airbridge;
 
-import airbridge.datastructures.StaticArraysAndRunways;
-import airbridge.model.RunwayStatus;
+import airbridge.datastructures.PistVeDiziler;
 
 import java.util.Scanner;
 
 public class Main {
     static Scanner input = new Scanner(System.in);
-    static StaticArraysAndRunways pistler = new StaticArraysAndRunways(4);
+    static PistVeDiziler kule = new PistVeDiziler(4);
 
     public static void main(String[] args) {
         // Program basladiginda ucuslar.abg ve yolcular.abg dosyalarini kontrol et/olustur
@@ -80,7 +79,7 @@ public class Main {
 
         switch (altSecim) {
             case 1:
-                pistler.displayRunways();
+                kule.pistleriGoster();
                 break;
             case 2:
                 pistDurumuDegistir();
@@ -94,7 +93,7 @@ public class Main {
 
     // kule gorevlisinden pist no ve yeni durumu alip pisti gunceller
     public static void pistDurumuDegistir() {
-        pistler.displayRunways();
+        kule.pistleriGoster();
         System.out.print("Pist no: ");
         int pistNo = input.nextInt();
 
@@ -102,22 +101,21 @@ public class Main {
         System.out.print("Yeni durum: ");
         int durumSecim = input.nextInt();
 
-        RunwayStatus yeniDurum;
-        String ucusKodu = "YOK";
+        boolean basarili;
         if (durumSecim == 1) {
-            yeniDurum = RunwayStatus.MUSAIT;
+            basarili = kule.pistDurumuDegistir(pistNo, true, "YOK");
         } else if (durumSecim == 2) {
-            yeniDurum = RunwayStatus.DOLU;
             System.out.print("Pistteki ucus kodu: ");
-            ucusKodu = input.next();
+            String ucusKodu = input.next();
+            basarili = kule.pistDurumuDegistir(pistNo, false, ucusKodu);
         } else if (durumSecim == 3) {
-            yeniDurum = RunwayStatus.BAKIMDA;
+            basarili = kule.pistiBakimaAl(pistNo);
         } else {
             System.out.println("Hatali secim yaptiniz!");
             return;
         }
 
-        if (pistler.updateRunwayStatus(pistNo, yeniDurum, ucusKodu)) {
+        if (basarili) {
             System.out.println("Pist durumu guncellendi.");
         } else {
             System.out.println("Islem yapilamadi (pist yok veya bakimdaki pist dolu yapilamaz).");

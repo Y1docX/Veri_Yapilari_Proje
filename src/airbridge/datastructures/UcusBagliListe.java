@@ -1,6 +1,7 @@
 
 package airbridge.datastructures;
 
+import airbridge.model.FlightStatus;
 import airbridge.model.UcusNode;
 
 public class UcusBagliListe {
@@ -44,5 +45,49 @@ public class UcusBagliListe {
             gecici = gecici.next;
         }
     }
+
+    
+public boolean ucusSil(String ucusKodu) {
+
+    if (head == null) {
+        return false;
+    }
+
+    if (head.ucusKodu.equals(ucusKodu)) {
+        head = head.next;
+        return true;
+    }
+
+    UcusNode gecici = head;
+
+    while (gecici.next != null) {
+
+        if (gecici.next.ucusKodu.equals(ucusKodu)) {
+            gecici.next = gecici.next.next;
+            return true;
+        }
+
+        gecici = gecici.next;
+    }
+
+    return false;
 }
 
+public boolean durumGuncelle(String ucusKodu, FlightStatus yeniDurum) {
+
+    UcusNode gecici = head;
+
+    while (gecici != null) {
+
+        if (gecici.ucusKodu.equals(ucusKodu)) {
+            gecici.durum = yeniDurum;
+            return true;
+        }
+
+        gecici = gecici.next;
+    }
+
+    return false;
+}
+
+}

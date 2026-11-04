@@ -5,10 +5,10 @@ import airbridge.model.Pist;
 // Proje formundaki sabit diziler (Array) ve pist yonetimi
 public class PistVeDiziler {
     // ucus eklerken kullanicinin sececegi sabit veriler
-    public String[] havayollari = {"Turk Hava Yollari", "Pegasus", "AJet", "SunExpress"};
-    public String[] sehirler = {"IST - Istanbul", "ESB - Ankara", "ADB - Izmir", "MLX - Malatya", "AYT - Antalya"};
-    public String[] ucakIdleri = {"TC-JRO", "TC-NBI", "TC-JHK", "TC-SNN", "TC-LAE"};
-    public String[] saatler = {"06:00", "08:30", "12:00", "14:30", "18:00", "21:45", "23:15"};
+    private String[] havayollari = {"Turk Hava Yollari", "Pegasus", "AJet", "SunExpress"};
+    private String[] sehirler = {"IST - Istanbul", "ESB - Ankara", "ADB - Izmir", "MLX - Malatya", "AYT - Antalya"};
+    private String[] ucakIdleri = {"TC-JRO", "TC-NBI", "TC-JHK", "TC-SNN", "TC-LAE"};
+    private String[] saatler = {"06:00", "08:30", "12:00", "14:30", "18:00", "21:45", "23:15"};
 
     // havalimanindaki pistleri tutan sabit boyutlu dizi
     private Pist[] pistler;
@@ -20,6 +20,16 @@ public class PistVeDiziler {
         for (int i = 0; i < pistler.length; i++) {
             pistler[i] = new Pist(i + 1, "Pist-" + (i + 1));
         }
+    }
+
+    // Main veya UcusBagliListe yeni ucus eklerken sehirleri listelemek icin kullanir
+    public String[] getSehirler() {
+        return sehirler;
+    }
+
+    // yeni ucus eklenirken havayollarini listelemek icin diziyi dondurur
+    public String[] getHavayollari() {
+        return havayollari;
     }
 
     // tum pistlerin durumunu alt alta ekrana yazdirir

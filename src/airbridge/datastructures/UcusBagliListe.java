@@ -1,6 +1,7 @@
 
 package airbridge.datastructures;
 
+import airbridge.DosyaYoneticisi;
 import airbridge.model.FlightStatus;
 import airbridge.model.UcusNode;
 
@@ -89,5 +90,24 @@ public boolean durumGuncelle(String ucusKodu, FlightStatus yeniDurum) {
 
     return false;
 }
+public void ucuslariKaydet() {
+    String tumVeriler = "";
+    UcusNode gecici = head;
 
+    while (gecici != null) {
+        tumVeriler += gecici.ucusKodu + ";" +
+                      gecici.ucakId + ";" +
+                      gecici.havayolu + ";" +
+                      gecici.kalkisYeri + ";" +
+                      gecici.varisYeri + ";" +
+                      gecici.tarih + ";" +
+                      gecici.kalkisSaati + ";" +
+                      gecici.varisSaati + ";" +
+                      gecici.durum.name() + "\n";
+
+        gecici = gecici.next;
+    }
+
+    DosyaYoneticisi.ucuslariDosyayaKaydet(tumVeriler);
+}
 }

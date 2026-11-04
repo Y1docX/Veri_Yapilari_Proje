@@ -4,7 +4,7 @@ import airbridge.datastructures.PassengerLinkedList;
 
 public class UcusNode {
 
-    String ucusKodu;
+   public String ucusKodu;
     String ucakId;
     String havayolu;
     String kalkisYeri;
@@ -13,9 +13,9 @@ public class UcusNode {
     String kalkisSaati;
     String varisSaati;
 
-    FlightStatus durum;
+    public FlightStatus durum;
     PassengerLinkedList yolcular;
-    UcusNode next;
+    public UcusNode next;
 
 public UcusNode(String ucusKodu, String ucakId,
                 String havayolu, String kalkisYeri,

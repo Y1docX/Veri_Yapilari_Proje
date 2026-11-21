@@ -4,6 +4,9 @@ package airbridge.datastructures;
 import airbridge.DosyaYoneticisi;
 import airbridge.model.FlightStatus;
 import airbridge.model.UcusNode;
+import java.io.BufferedReader;
+import java.io.FileReader;
+import java.io.IOException;
 
 public class UcusBagliListe {
 
@@ -118,7 +121,58 @@ public void ucuslariKaydet() {
 
         gecici = gecici.next;
     }
-
     DosyaYoneticisi.ucuslariDosyayaKaydet(tumVeriler);
+}
+public void dosyadanUcuslariYukle() {
+
+
+    head = null;
+
+    try (BufferedReader br = new BufferedReader(new FileReader("ucuslar.abg"))) {
+
+        String satir;
+
+        while ((satir = br.readLine()) != null) {
+
+            if (satir.trim().isEmpty()) {
+                continue;
+            }
+
+            String[] veriler = satir.split(";");
+
+            if (veriler.length != 9) {
+                continue;
+            }
+
+            UcusNode yeniUcus = new UcusNode(
+                veriler[0],
+                veriler[1],
+                veriler[2],
+                veriler[3],
+                veriler[4],
+                veriler[5],
+                veriler[6],
+                veriler[7]
+            );
+
+            yeniUcus.durum = FlightStatus.valueOf(veriler[8]);
+
+            if (head == null) {
+                head = yeniUcus;
+            } else {
+                UcusNode gecici = head;
+
+                while (gecici.next != null) {
+                    gecici = gecici.next;
+                }
+
+                gecici.next = yeniUcus;
+            }
+        }
+
+    } catch (IOException e) {
+        System.out.println("Dosya okuma hatasi: " + e.getMessage());
+    }
+
 }
 }

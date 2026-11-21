@@ -1,6 +1,6 @@
 package airbridge;
 
-import airbridge.model.UcusNode;
+
 import airbridge.datastructures.UcusBagliListe;
 
 public class UcusTest {
@@ -8,18 +8,10 @@ public class UcusTest {
 
         UcusBagliListe liste = new UcusBagliListe();
 
-        UcusNode ucus1 = new UcusNode(
-            "TK2026", "TCABC", "THY",
-            "Istanbul", "Ankara",
-            "05.11.2026", "10:00", "11:15"
-        );
 
-        liste.ucusEkle(ucus1);
+        liste.dosyadanUcuslariYukle();
+
 
         liste.ucuslariListele();
-
-        
-
-        System.out.println("Ucus eklendi ve dosyaya kaydedildi.");
     }
 }

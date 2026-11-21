@@ -18,8 +18,8 @@ public class UcusTest {
 
         liste.ucuslariListele();
 
-        liste.ucuslariKaydet();
+        
 
-        System.out.println("Ucuslar dosyaya kaydedildi.");
+        System.out.println("Ucus eklendi ve dosyaya kaydedildi.");
     }
 }

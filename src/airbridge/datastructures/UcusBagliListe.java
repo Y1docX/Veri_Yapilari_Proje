@@ -15,11 +15,9 @@ public class UcusBagliListe {
 
     public void ucusEkle(UcusNode yeniUcus) {
 
-        if (head == null) {
-            head = yeniUcus;
-            return;
-        }
-
+    if (head == null) {
+        head = yeniUcus;
+    } else {
         UcusNode gecici = head;
 
         while (gecici.next != null) {
@@ -28,6 +26,19 @@ public class UcusBagliListe {
 
         gecici.next = yeniUcus;
     }
+
+    String satir = yeniUcus.ucusKodu + ";" +
+                   yeniUcus.ucakId + ";" +
+                   yeniUcus.havayolu + ";" +
+                   yeniUcus.kalkisYeri + ";" +
+                   yeniUcus.varisYeri + ";" +
+                   yeniUcus.tarih + ";" +
+                   yeniUcus.kalkisSaati + ";" +
+                   yeniUcus.varisSaati + ";" +
+                   yeniUcus.durum.name();
+
+    DosyaYoneticisi.dosyayaSatirYaz("ucuslar.abg", satir);
+}
 
     public void ucuslariListele() {
 

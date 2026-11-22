@@ -14,7 +14,7 @@ public class UcusNode {
    public String varisSaati;
 
     public FlightStatus durum;
-    YolcuBagliListe yolcular;
+    public YolcuBagliListe yolcular;
     public UcusNode next;
 
 public UcusNode(String ucusKodu, String ucakId,

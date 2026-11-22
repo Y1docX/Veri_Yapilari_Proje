@@ -71,6 +71,27 @@ public class PistVeDiziler {
         return false; // boyle bir pist yok
     }
 
+    // yeni ucus icin dizideki ilk musait pistin numarasini dondurur, yoksa -1
+    public int bosPistBul() {
+        for (int i = 0; i < pistler.length; i++) {
+            if (pistler[i].musaitMi == true) {
+                return pistler[i].pistNo;
+            }
+        }
+        return -1; // bos pist kalmadi
+    }
+
+    // ilk bos pisti bulup ucusa atar, pisti dolu yapip ucus kodunu icine yazar
+    public int ucusaPistAta(String ucusKodu) {
+        int bosPist = bosPistBul();
+        if (bosPist == -1) {
+            return -1; // atanacak pist yok, ucak beklemeli
+        }
+
+        pistDurumuDegistir(bosPist, false, ucusKodu);
+        return bosPist;
+    }
+
     // pisti bakima alir, uzerindeki ucus varsa kaldirir
     public boolean pistiBakimaAl(int pistNo) {
         for (int i = 0; i < pistler.length; i++) {

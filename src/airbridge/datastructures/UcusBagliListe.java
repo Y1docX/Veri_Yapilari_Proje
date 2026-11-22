@@ -190,4 +190,19 @@ public void dosyadanUcuslariYukle() {
 
     return null;
 }
+public boolean saatErtele(String ucusKodu, String yeniKalkis, String yeniVaris) {
+
+    UcusNode ucus = ucusBul(ucusKodu);
+
+    if (ucus == null) {
+        return false;
+    }
+
+    ucus.kalkisSaati = yeniKalkis;
+    ucus.varisSaati = yeniVaris;
+    ucus.durum = FlightStatus.GECIKMELI;
+
+    return true;
+}
+
 }

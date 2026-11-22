@@ -1,6 +1,6 @@
 package airbridge.model;
 
-import airbridge.datastructures.PassengerLinkedList;
+import airbridge.datastructures.YolcuBagliListe;
 
 public class UcusNode {
 
@@ -14,7 +14,7 @@ public class UcusNode {
    public String varisSaati;
 
     public FlightStatus durum;
-    PassengerLinkedList yolcular;
+    public YolcuBagliListe yolcular;
     public UcusNode next;
 
 public UcusNode(String ucusKodu, String ucakId,
@@ -32,7 +32,7 @@ public UcusNode(String ucusKodu, String ucakId,
     this.varisSaati = varisSaati;
 
     this.durum = FlightStatus.ZAMANINDA;
-    this.yolcular = new PassengerLinkedList();
+    this.yolcular = new YolcuBagliListe();
     this.next = null;
     }
 }

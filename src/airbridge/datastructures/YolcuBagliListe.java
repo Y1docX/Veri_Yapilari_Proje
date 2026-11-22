@@ -1,18 +1,18 @@
 package airbridge.datastructures;
 
-import airbridge.model.PassengerNode;
+import airbridge.model.YolcuNode;
 
 // Bir ucusa ait yolculari tutan tek yonlu bagli liste
-public class PassengerLinkedList {
-    private PassengerNode head;
+public class YolcuBagliListe {
+    private YolcuNode head;
 
-    public PassengerLinkedList() {
+    public YolcuBagliListe() {
         this.head = null;
     }
 
     // Yeni yolcuyu listenin sonuna ekler
-    public void addPassenger(String passengerId, String fullName, String ticketNumber, String seatNumber, String flightCode) {
-        PassengerNode yeniYolcu = new PassengerNode(passengerId, fullName, ticketNumber, seatNumber, flightCode);
+    public void yolcuEkle(String tcNo, String adSoyad, String biletNo, String koltukNo, String ucusKodu) {
+        YolcuNode yeniYolcu = new YolcuNode(tcNo, adSoyad, biletNo, koltukNo, ucusKodu);
 
         // liste bossa ilk yolcu head olur
         if (head == null) {
@@ -21,7 +21,7 @@ public class PassengerLinkedList {
         }
 
         // son dugume kadar ilerle
-        PassengerNode gecici = head;
+        YolcuNode gecici = head;
         while (gecici.next != null) {
             gecici = gecici.next;
         }
@@ -29,22 +29,22 @@ public class PassengerLinkedList {
     }
 
     // TC/pasaport no veya bilet no ile yolcuyu bulup listeden koparir
-    public boolean removePassenger(String aranan) {
+    public boolean yolcuSil(String aranan) {
         if (head == null) {
             return false;
         }
 
         // silinecek yolcu head ise head'i bir sonrakine kaydir
-        if (head.passengerId.equals(aranan) || head.ticketNumber.equals(aranan)) {
+        if (head.tcNo.equals(aranan) || head.biletNo.equals(aranan)) {
             head = head.next;
             return true;
         }
 
         // bir onceki dugumu tutarak ilerle ki baglantiyi atlatabilelim
-        PassengerNode onceki = head;
+        YolcuNode onceki = head;
         while (onceki.next != null) {
-            PassengerNode simdiki = onceki.next;
-            if (simdiki.passengerId.equals(aranan) || simdiki.ticketNumber.equals(aranan)) {
+            YolcuNode simdiki = onceki.next;
+            if (simdiki.tcNo.equals(aranan) || simdiki.biletNo.equals(aranan)) {
                 onceki.next = simdiki.next;
                 return true;
             }
@@ -55,20 +55,20 @@ public class PassengerLinkedList {
     }
 
     // Ucustaki tum yolculari alt alta ekrana yazdirir
-    public void displayPassengers() {
+    public void yolculariGoster() {
         if (head == null) {
             System.out.println("Bu ucusa kayitli yolcu bulunmamaktadir.");
             return;
         }
 
-        PassengerNode gecici = head;
+        YolcuNode gecici = head;
         int sira = 1;
         while (gecici != null) {
-            System.out.println(sira + ") " + gecici.fullName
-                    + " | TC/Pasaport: " + gecici.passengerId
-                    + " | Bilet: " + gecici.ticketNumber
-                    + " | Koltuk: " + gecici.seatNumber
-                    + " | Ucus: " + gecici.flightCode);
+            System.out.println(sira + ") " + gecici.adSoyad
+                    + " | TC/Pasaport: " + gecici.tcNo
+                    + " | Bilet: " + gecici.biletNo
+                    + " | Koltuk: " + gecici.koltukNo
+                    + " | Ucus: " + gecici.ucusKodu);
             gecici = gecici.next;
             sira++;
         }

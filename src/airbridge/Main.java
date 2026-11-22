@@ -1,6 +1,6 @@
 package airbridge;
 
-import airbridge.datastructures.PassengerLinkedList;
+import airbridge.datastructures.YolcuBagliListe;
 import airbridge.datastructures.PistVeDiziler;
 import airbridge.datastructures.UcusBagliListe;
 import airbridge.model.FlightStatus;
@@ -11,7 +11,7 @@ public class Main {
     static Scanner input = new Scanner(System.in);
     static PistVeDiziler kule = new PistVeDiziler(4);
     static UcusBagliListe ucusListesi = new UcusBagliListe();
-    static PassengerLinkedList yolcuListesi = new PassengerLinkedList();
+    static YolcuBagliListe yolcuListesi = new YolcuBagliListe();
 
     public static void main(String[] args) {
         // Program basladiginda ucuslar.abg ve yolcular.abg dosyalarini kontrol et/olustur
@@ -210,20 +210,20 @@ public class Main {
             System.out.print("Ucus Kodu: ");
             String ucusKodu = input.nextLine();
 
-            yolcuListesi.addPassenger(tc, ad, bilet, koltuk, ucusKodu);
+            yolcuListesi.yolcuEkle(tc, ad, bilet, koltuk, ucusKodu);
             System.out.println("Yolcu kaydi olusturuldu.");
 
         } else if (altSecim == 2) {
             System.out.print("Silinecek Yolcunun TC veya Bilet No: ");
             String aranan = input.nextLine();
-            if (yolcuListesi.removePassenger(aranan)) {
+            if (yolcuListesi.yolcuSil(aranan)) {
                 System.out.println("Yolcu kaydi silindi.");
             } else {
                 System.out.println("Yolcu bulunamadi.");
             }
 
         } else if (altSecim == 3) {
-            yolcuListesi.displayPassengers();
+            yolcuListesi.yolculariGoster();
         }
     }
 

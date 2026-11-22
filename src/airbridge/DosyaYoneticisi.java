@@ -13,7 +13,7 @@ public class DosyaYoneticisi {
     private static final String UCUS_DOSYASI = "ucuslar.abg";
     private static final String YOLCU_DOSYASI = "yolcular.abg";
 
-    // Program ilk acildiginda .abg dosyasi yoksa olusturur, varsa verileri okur
+    // Program ilk acildiginda .abg dosyasi yoksa olusturur
     public static void dosyalariKontrolEt() {
         try {
             File f1 = new File(UCUS_DOSYASI);
@@ -29,39 +29,13 @@ public class DosyaYoneticisi {
         }
     }
 
-    // Program acilisinda ucuslar.abg icindeki satirlari okuma (Bagli listeye aktarilacak)
-    public static void ucuslariDosyadanYukle() {
-        dosyalariKontrolEt();
-        try (BufferedReader br = new BufferedReader(new FileReader(UCUS_DOSYASI))) {
-            String satir;
-            while ((satir = br.readLine()) != null) {
-                if (!satir.trim().isEmpty()) {
-                    // ";" ile ayrilmis verileri parcalayip FlightLinkedList'e ekleyecegiz
-                    String[] veriler = satir.split(";");
-                }
-            }
-        } catch (IOException e) {
-            System.out.println("Ucus dosyasi okuma hatasi: " + e.getMessage());
-        }
-    }
-
-    // Kaydet butonuna basildiginda Bagli Listedeki tum verileri sifirdan dosyaya yazar
-    public static void ucuslariDosyayaKaydet(String tumUcusVerisi) {
-        try (BufferedWriter bw = new BufferedWriter(new FileWriter(UCUS_DOSYASI, false))) {
-            bw.write(tumUcusVerisi);
-            bw.flush();
-        } catch (IOException e) {
-            System.out.println("Ucus dosyasi yazma hatasi: " + e.getMessage());
-        }
-    }
-// Dosyaya yeni bir kayit eklemek icin (true parametresi silmeden altina eklemesini saglar)
+    // Dosyaya yeni bir kayit eklemek icin (true parametresi silmeden altina eklemesini saglar)
     public static void dosyayaSatirYaz(String dosyaAdi, String satir) {
         try {
             FileWriter fw = new FileWriter(dosyaAdi, true);
             BufferedWriter bw = new BufferedWriter(fw);
-            
             bw.write(satir);
-            bw.newLine(); // Alt satira gec
+            bw.newLine();
             bw.close();
         } catch (IOException e) {
             System.out.println("Dosyaya yazarken hata olustu: " + e.getMessage());
@@ -73,7 +47,6 @@ public class DosyaYoneticisi {
         try {
             FileReader fr = new FileReader(dosyaAdi);
             BufferedReader br = new BufferedReader(fr);
-            
             String okunanSatir = br.readLine();
             while (okunanSatir != null) {
                 System.out.println(okunanSatir);
@@ -84,6 +57,7 @@ public class DosyaYoneticisi {
             System.out.println("Dosya okuma hatasi: " + e.getMessage());
         }
     }
+
     // Dosyanin icini sifirlayip guncel veriyi bastan yazmak icin (silme/guncelleme sonrasi)
     public static void dosyayiYenidenYaz(String dosyaAdi, String tumIcerik) {
         try {
@@ -94,5 +68,10 @@ public class DosyaYoneticisi {
         } catch (IOException e) {
             System.out.println("Dosya guncelleme hatasi: " + e.getMessage());
         }
-    }    
+    }
+
+    // UcusBagliListe sinifinin tum ucuslari kaydetmesi icin
+    public static void ucuslariDosyayaKaydet(String tumVeriler) {
+        dosyayiYenidenYaz(UCUS_DOSYASI, tumVeriler);
+    }
 }

@@ -1,16 +1,22 @@
 package airbridge;
 
+import airbridge.datastructures.PassengerLinkedList;
 import airbridge.datastructures.PistVeDiziler;
-
+import airbridge.datastructures.UcusBagliListe;
+import airbridge.model.FlightStatus;
+import airbridge.model.UcusNode;
 import java.util.Scanner;
 
 public class Main {
     static Scanner input = new Scanner(System.in);
     static PistVeDiziler kule = new PistVeDiziler(4);
+    static UcusBagliListe ucusListesi = new UcusBagliListe();
+    static PassengerLinkedList yolcuListesi = new PassengerLinkedList();
 
     public static void main(String[] args) {
         // Program basladiginda ucuslar.abg ve yolcular.abg dosyalarini kontrol et/olustur
         DosyaYoneticisi.dosyalariKontrolEt();
+        ucusListesi.dosyadanUcuslariYukle();
 
         int secim = -1;
 
@@ -52,19 +58,79 @@ public class Main {
         System.out.println("1. Yeni Ucus Ekle");
         System.out.println("2. Ucus Sil");
         System.out.println("3. Ucus Durumu Guncelle (Rotar / Iptal)");
-        System.out.println("4. Tum Ucuslari Listele");
+        System.out.println("4. Ucus Saati Ertele");
+        System.out.println("5. Tum Ucuslari Listele");
         System.out.println("0. Geri Don");
         System.out.print("Secim: ");
         int altSecim = input.nextInt();
+        input.nextLine();
 
         if (altSecim == 1) {
-            System.out.println("Ucus ekleme islemi yapilacak...");
+            System.out.print("Ucus Kodu (Orn: TK2026): ");
+            String kod = input.nextLine();
+            System.out.print("Ucak ID: ");
+            String ucakId = input.nextLine();
+            System.out.print("Havayolu: ");
+            String havayolu = input.nextLine();
+            System.out.print("Kalkis Yeri: ");
+            String kalkis = input.nextLine();
+            System.out.print("Varis Yeri: ");
+            String varis = input.nextLine();
+            System.out.print("Tarih (GG.AA.YYYY): ");
+            String tarih = input.nextLine();
+            System.out.print("Kalkis Saati (SS:DD): ");
+            String kSaat = input.nextLine();
+            System.out.print("Varis Saati (SS:DD): ");
+            String vSaat = input.nextLine();
+
+            UcusNode yeni = new UcusNode(kod, ucakId, havayolu, kalkis, varis, tarih, kSaat, vSaat);
+            ucusListesi.ucusEkle(yeni);
+            System.out.println("Ucus basariyla eklendi ve kaydedildi.");
+
         } else if (altSecim == 2) {
-            System.out.println("Ucus silme islemi yapilacak...");
+            System.out.print("Silinecek Ucus Kodu: ");
+            String silKod = input.nextLine();
+            if (ucusListesi.ucusSil(silKod)) {
+                System.out.println("Ucus silindi.");
+            } else {
+                System.out.println("Bu kodla bir ucus bulunamadi.");
+            }
+
         } else if (altSecim == 3) {
-            System.out.println("Durum guncelleme yapilacak...");
+            System.out.print("Guncellenecek Ucus Kodu: ");
+            String gunKod = input.nextLine();
+            System.out.println("Yeni Durum: 1-ZAMANINDA, 2-GECIKMELI, 3-IPTAL, 4-HAVADA, 5-INDI");
+            int dSecim = input.nextInt();
+            input.nextLine();
+
+            FlightStatus yeniDurum = FlightStatus.ZAMANINDA;
+            if (dSecim == 2) yeniDurum = FlightStatus.GECIKMELI;
+            else if (dSecim == 3) yeniDurum = FlightStatus.IPTAL;
+            else if (dSecim == 4) yeniDurum = FlightStatus.HAVADA;
+            else if (dSecim == 5) yeniDurum = FlightStatus.INDI;
+
+            if (ucusListesi.durumGuncelle(gunKod, yeniDurum)) {
+                System.out.println("Ucus durumu guncellendi.");
+            } else {
+                System.out.println("Ucus bulunamadi.");
+            }
+
         } else if (altSecim == 4) {
-            System.out.println("Listeleme yapilacak...");
+            System.out.print("Ertelenecek Ucus Kodu: ");
+            String erteleKod = input.nextLine();
+            System.out.print("Yeni Kalkis Saati: ");
+            String yKalkis = input.nextLine();
+            System.out.print("Yeni Varis Saati: ");
+            String yVaris = input.nextLine();
+
+            if (ucusListesi.saatErtele(erteleKod, yKalkis, yVaris)) {
+                System.out.println("Ucus saati ertelendi ve durum GECIKMELI yapildi.");
+            } else {
+                System.out.println("Ucus bulunamadi.");
+            }
+
+        } else if (altSecim == 5) {
+            ucusListesi.ucuslariListele();
         }
     }
 
@@ -126,17 +192,38 @@ public class Main {
         System.out.println("\n-- Yolcu Islemleri --");
         System.out.println("1. Ucusa Yolcu Kaydet");
         System.out.println("2. Yolcu Kaydi Sil");
-        System.out.println("3. Ucusun Yolcu Listesini Yazdir");
+        System.out.println("3. Yolcu Listesini Yazdir");
         System.out.println("0. Geri Don");
         System.out.print("Secim: ");
         int altSecim = input.nextInt();
+        input.nextLine();
 
         if (altSecim == 1) {
-            // Yolcu eklenecek
+            System.out.print("Yolcu TC/Pasaport No: ");
+            String tc = input.nextLine();
+            System.out.print("Ad Soyad: ");
+            String ad = input.nextLine();
+            System.out.print("Bilet No: ");
+            String bilet = input.nextLine();
+            System.out.print("Koltuk No: ");
+            String koltuk = input.nextLine();
+            System.out.print("Ucus Kodu: ");
+            String ucusKodu = input.nextLine();
+
+            yolcuListesi.addPassenger(tc, ad, bilet, koltuk, ucusKodu);
+            System.out.println("Yolcu kaydi olusturuldu.");
+
         } else if (altSecim == 2) {
-            // Yolcu silinecek
+            System.out.print("Silinecek Yolcunun TC veya Bilet No: ");
+            String aranan = input.nextLine();
+            if (yolcuListesi.removePassenger(aranan)) {
+                System.out.println("Yolcu kaydi silindi.");
+            } else {
+                System.out.println("Yolcu bulunamadi.");
+            }
+
         } else if (altSecim == 3) {
-            // Listeleme
+            yolcuListesi.displayPassengers();
         }
     }
 

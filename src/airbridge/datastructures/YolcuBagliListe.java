@@ -54,6 +54,18 @@ public class YolcuBagliListe {
         return false; // yolcu bulunamadi
     }
 
+    // TC/pasaport no veya bilet no ile yolcuyu bulur, yoksa null doner
+    public YolcuNode yolcuAra(String aranan) {
+        YolcuNode gecici = head;
+        while (gecici != null) {
+            if (gecici.tcNo.equals(aranan) || gecici.biletNo.equals(aranan)) {
+                return gecici;
+            }
+            gecici = gecici.next;
+        }
+        return null;
+    }
+
     // Ucustaki tum yolculari alt alta ekrana yazdirir
     public void yolculariGoster() {
         if (head == null) {

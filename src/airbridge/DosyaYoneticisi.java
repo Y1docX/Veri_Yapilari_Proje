@@ -83,5 +83,16 @@ public class DosyaYoneticisi {
         } catch (IOException e) {
             System.out.println("Dosya okuma hatasi: " + e.getMessage());
         }
+    }
+    // Dosyanin icini sifirlayip guncel veriyi bastan yazmak icin (silme/guncelleme sonrasi)
+    public static void dosyayiYenidenYaz(String dosyaAdi, String tumIcerik) {
+        try {
+            FileWriter fw = new FileWriter(dosyaAdi, false);
+            BufferedWriter bw = new BufferedWriter(fw);
+            bw.write(tumIcerik);
+            bw.close();
+        } catch (IOException e) {
+            System.out.println("Dosya guncelleme hatasi: " + e.getMessage());
+        }
     }    
 }

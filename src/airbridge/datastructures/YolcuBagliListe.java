@@ -10,14 +10,18 @@ public class YolcuBagliListe {
         this.head = null;
     }
 
-    // Yeni yolcuyu listenin sonuna ekler
-    public void yolcuEkle(String tcNo, String adSoyad, String biletNo, String koltukNo, String ucusKodu) {
+    // Yeni yolcuyu listenin sonuna ekler, koltuk doluysa eklemez ve false doner
+    public boolean yolcuEkle(String tcNo, String adSoyad, String biletNo, String koltukNo, String ucusKodu) {
+        if (koltukDoluMu(koltukNo)) {
+            return false;
+        }
+
         YolcuNode yeniYolcu = new YolcuNode(tcNo, adSoyad, biletNo, koltukNo, ucusKodu);
 
         // liste bossa ilk yolcu head olur
         if (head == null) {
             head = yeniYolcu;
-            return;
+            return true;
         }
 
         // son dugume kadar ilerle
@@ -26,6 +30,19 @@ public class YolcuBagliListe {
             gecici = gecici.next;
         }
         gecici.next = yeniYolcu;
+        return true;
+    }
+
+    // Verilen koltukta bu ucusta oturan bir yolcu var mi kontrol eder
+    public boolean koltukDoluMu(String koltukNo) {
+        YolcuNode gecici = head;
+        while (gecici != null) {
+            if (gecici.koltukNo.equalsIgnoreCase(koltukNo)) {
+                return true;
+            }
+            gecici = gecici.next;
+        }
+        return false;
     }
 
     // TC/pasaport no veya bilet no ile yolcuyu bulup listeden koparir

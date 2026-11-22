@@ -221,8 +221,11 @@ public class Main {
             System.out.print("Koltuk No: ");
             String koltuk = input.nextLine();
 
-            ucus.yolcular.yolcuEkle(tc, ad, bilet, koltuk, ucusKodu);
-            System.out.println("Yolcu kaydi olusturuldu.");
+            if (ucus.yolcular.yolcuEkle(tc, ad, bilet, koltuk, ucusKodu)) {
+                System.out.println("Yolcu kaydi olusturuldu.");
+            } else {
+                System.out.println(koltuk + " numarali koltuk dolu, baska koltuk seciniz.");
+            }
 
         } else if (altSecim == 2) {
             System.out.print("Silinecek Yolcunun TC veya Bilet No: ");

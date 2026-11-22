@@ -70,6 +70,7 @@ public boolean ucusSil(String ucusKodu) {
 
     if (head.ucusKodu.equals(ucusKodu)) {
         head = head.next;
+        ucuslariKaydet();
         return true;
     }
 
@@ -79,6 +80,7 @@ public boolean ucusSil(String ucusKodu) {
 
         if (gecici.next.ucusKodu.equals(ucusKodu)) {
             gecici.next = gecici.next.next;
+            ucuslariKaydet();
             return true;
         }
 
@@ -96,6 +98,7 @@ public boolean durumGuncelle(String ucusKodu, FlightStatus yeniDurum) {
 
         if (gecici.ucusKodu.equals(ucusKodu)) {
             gecici.durum = yeniDurum;
+            ucuslariKaydet();
             return true;
         }
 
@@ -109,18 +112,10 @@ public void ucuslariKaydet() {
     UcusNode gecici = head;
 
     while (gecici != null) {
-        tumVeriler += gecici.ucusKodu + ";" +
-                      gecici.ucakId + ";" +
-                      gecici.havayolu + ";" +
-                      gecici.kalkisYeri + ";" +
-                      gecici.varisYeri + ";" +
-                      gecici.tarih + ";" +
-                      gecici.kalkisSaati + ";" +
-                      gecici.varisSaati + ";" +
-                      gecici.durum.name() + "\n";
-
+        tumVeriler += dosyaFormatinaCevir(gecici) + "\n";
         gecici = gecici.next;
     }
+
     DosyaYoneticisi.ucuslariDosyayaKaydet(tumVeriler);
 }
 public void dosyadanUcuslariYukle() {
@@ -201,8 +196,20 @@ public boolean saatErtele(String ucusKodu, String yeniKalkis, String yeniVaris) 
     ucus.kalkisSaati = yeniKalkis;
     ucus.varisSaati = yeniVaris;
     ucus.durum = FlightStatus.GECIKMELI;
+    
+    ucuslariKaydet();
 
     return true;
 }
-
+private String dosyaFormatinaCevir(UcusNode ucus) {
+    return ucus.ucusKodu + ";" +
+           ucus.ucakId + ";" +
+           ucus.havayolu + ";" +
+           ucus.kalkisYeri + ";" +
+           ucus.varisYeri + ";" +
+           ucus.tarih + ";" +
+           ucus.kalkisSaati + ";" +
+           ucus.varisSaati + ";" +
+           ucus.durum.name();
+}
 }

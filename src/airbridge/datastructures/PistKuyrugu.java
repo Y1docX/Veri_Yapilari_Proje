@@ -44,4 +44,25 @@ public class PistKuyrugu {
         cikan.next = null;
         return cikan;
     }
+
+    // bekleyen tum ucuslari siralariyla ekrana yazdirir
+    public void sirayiGoster() {
+        if (bas == null) {
+            System.out.println("Pist kuyrugunda bekleyen ucus yok.");
+            return;
+        }
+
+        KuyrukNode gecici = bas;
+        int sira = 1;
+        while (gecici != null) {
+            System.out.println(sira + ") " + gecici.ucusKodu + " | Islem: " + gecici.islemTipi);
+            gecici = gecici.next;
+            sira++;
+        }
+    }
+
+    // siradaki ilk ucagi kuyruktan cikarmadan dondurur (peek), kuyruk bossa null
+    public KuyrukNode siradakiUcus() {
+        return bas;
+    }
 }

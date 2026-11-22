@@ -175,4 +175,19 @@ public void dosyadanUcuslariYukle() {
     }
 
 }
+ public UcusNode ucusBul(String ucusKodu) {
+
+    UcusNode gecici = head;
+
+    while (gecici != null) {
+
+        if (gecici.ucusKodu.equals(ucusKodu)) {
+            return gecici;
+        }
+
+        gecici = gecici.next;
+    }
+
+    return null;
+}
 }

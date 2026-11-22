@@ -238,6 +238,7 @@ public class Main {
 
         } else if (altSecim == 3) {
             ucus.yolcular.yolculariGoster();
+            System.out.println("Toplam yolcu sayisi: " + ucus.yolcular.yolcuSayisi());
 
         } else if (altSecim == 4) {
             System.out.print("Aranacak TC veya Bilet No: ");

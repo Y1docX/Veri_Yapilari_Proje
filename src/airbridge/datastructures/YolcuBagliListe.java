@@ -83,6 +83,17 @@ public class YolcuBagliListe {
         return null;
     }
 
+    // Ucustaki toplam yolcu sayisini listeyi gezerek hesaplar
+    public int yolcuSayisi() {
+        int sayac = 0;
+        YolcuNode gecici = head;
+        while (gecici != null) {
+            sayac++;
+            gecici = gecici.next;
+        }
+        return sayac;
+    }
+
     // Ucustaki tum yolculari alt alta ekrana yazdirir
     public void yolculariGoster() {
         if (head == null) {

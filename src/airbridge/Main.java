@@ -3,7 +3,6 @@ package airbridge;
 import airbridge.datastructures.PistKuyrugu;
 import airbridge.datastructures.PistVeDiziler;
 import airbridge.datastructures.UcusBagliListe;
-import airbridge.datastructures.YolcuBagliListe;
 import airbridge.model.FlightStatus;
 import airbridge.model.KuyrukNode;
 import airbridge.model.UcusNode;
@@ -15,7 +14,6 @@ public class Main {
     static PistVeDiziler kule = new PistVeDiziler(4);
     static PistKuyrugu pistKuyrugu = new PistKuyrugu();
     static UcusBagliListe ucusListesi = new UcusBagliListe();
-    static YolcuBagliListe yolcuListesi = new YolcuBagliListe();
 
     public static void main(String[] args) {
         // Program basladiginda ucuslar.abg ve yolcular.abg dosyalarini kontrol et/olustur
@@ -241,12 +239,30 @@ public class Main {
         System.out.println("1. Ucusa Yolcu Kaydet");
         System.out.println("2. Yolcu Kaydi Sil");
         System.out.println("3. Yolcu Ara (TC / Bilet No)");
-        System.out.println("4. Yolcu Listesini Yazdir");
-        System.out.println("5. Toplam Yolcu Sayisi");
+        System.out.println("4. Ucusun Yolcu Listesini Yazdir");
+        System.out.println("5. Ucustaki Toplam Yolcu Sayisi");
         System.out.println("0. Geri Don");
         System.out.print("Secim: ");
         int altSecim = input.nextInt();
         input.nextLine();
+
+        if (altSecim == 0) {
+            return;
+        }
+
+        if (altSecim < 1 || altSecim > 5) {
+            System.out.println("Hatali secim yaptiniz!");
+            return;
+        }
+
+        System.out.print("Islem yapilacak Ucus Kodu: ");
+        String ucusKodu = input.nextLine();
+        UcusNode ucus = ucusListesi.ucusBul(ucusKodu);
+
+        if (ucus == null) {
+            System.out.println("Ucus bulunamadi: " + ucusKodu);
+            return;
+        }
 
         if (altSecim == 1) {
             System.out.print("Yolcu TC/Pasaport No: ");
@@ -257,19 +273,17 @@ public class Main {
             String bilet = input.nextLine();
             System.out.print("Koltuk No: ");
             String koltuk = input.nextLine();
-            System.out.print("Ucus Kodu: ");
-            String ucusKodu = input.nextLine();
 
-            if (yolcuListesi.yolcuEkle(tc, ad, bilet, koltuk, ucusKodu)) {
+            if (ucus.yolcular.yolcuEkle(tc, ad, bilet, koltuk, ucusKodu)) {
                 System.out.println("Yolcu kaydi olusturuldu.");
             } else {
-                System.out.println("Hata: " + koltuk + " numarali koltuk zaten dolu!");
+                System.out.println("Hata: " + koltuk + " numarali koltuk bu ucusta zaten dolu!");
             }
 
         } else if (altSecim == 2) {
             System.out.print("Silinecek Yolcunun TC veya Bilet No: ");
             String aranan = input.nextLine();
-            if (yolcuListesi.yolcuSil(aranan)) {
+            if (ucus.yolcular.yolcuSil(aranan)) {
                 System.out.println("Yolcu kaydi silindi.");
             } else {
                 System.out.println("Yolcu bulunamadi.");
@@ -278,7 +292,7 @@ public class Main {
         } else if (altSecim == 3) {
             System.out.print("Aranacak TC veya Bilet No: ");
             String aranan = input.nextLine();
-            YolcuNode bulunan = yolcuListesi.yolcuAra(aranan);
+            YolcuNode bulunan = ucus.yolcular.yolcuAra(aranan);
             if (bulunan != null) {
                 System.out.println("Yolcu Bulundu: " + bulunan.adSoyad
                         + " | Koltuk: " + bulunan.koltukNo
@@ -288,10 +302,10 @@ public class Main {
             }
 
         } else if (altSecim == 4) {
-            yolcuListesi.yolculariGoster();
+            ucus.yolcular.yolculariGoster();
 
         } else if (altSecim == 5) {
-            System.out.println("Toplam kayitli yolcu sayisi: " + yolcuListesi.yolcuSayisi());
+            System.out.println(ucusKodu + " ucusundaki toplam yolcu sayisi: " + ucus.yolcular.yolcuSayisi());
         }
     }
 

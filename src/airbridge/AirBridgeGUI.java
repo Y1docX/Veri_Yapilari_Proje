@@ -40,6 +40,20 @@ public class AirBridgeGUI extends JFrame {
         logo.setFont(new Font("Segoe UI", Font.BOLD, 18));
         ustPanel.add(logo, BorderLayout.WEST);
 
+        // Excel'e Aktar butonlari
+        JPanel excelPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        excelPanel.setOpaque(false);
+
+        JButton ucusExcelBtn = new JButton("Ucuslar (Excel)");
+        JButton yolcuExcelBtn = new JButton("Yolcular (Excel)");
+
+        ucusExcelBtn.addActionListener(e -> ExcelAktarici.ucuslariExceleAktar());
+        yolcuExcelBtn.addActionListener(e -> ExcelAktarici.yolculariExceleAktar());
+
+        excelPanel.add(ucusExcelBtn);
+        excelPanel.add(yolcuExcelBtn);
+        ustPanel.add(excelPanel, BorderLayout.EAST);
+
         // 4 Ana Sekme (JTabbedPane)
         JTabbedPane sekmeler = new JTabbedPane();
         sekmeler.setFont(new Font("Segoe UI", Font.PLAIN, 14));

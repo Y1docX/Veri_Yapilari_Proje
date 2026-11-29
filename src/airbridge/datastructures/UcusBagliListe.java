@@ -169,6 +169,8 @@ public void dosyadanUcuslariYukle() {
         System.out.println("Dosya okuma hatasi: " + e.getMessage());
     }
 
+    // ucuslar yuklendikten sonra kayitli yolculari ilgili ucuslara bagla
+    DosyaYoneticisi.dosyadanYolculariYukle(this);
 }
  public UcusNode ucusBul(String ucusKodu) {
 

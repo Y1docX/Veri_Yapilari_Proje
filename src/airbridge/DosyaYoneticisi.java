@@ -1,5 +1,7 @@
 package airbridge;
 
+import airbridge.datastructures.UcusBagliListe;
+import airbridge.model.UcusNode;
 import airbridge.model.YolcuNode;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -88,6 +90,31 @@ public class DosyaYoneticisi {
     // Yeni kaydedilen yolcuyu yolcular.abg dosyasinin sonuna ekler
     public static void yolcuyuDosyayaEkle(YolcuNode yolcu) {
         dosyayaSatirYaz(YOLCU_DOSYASI, yolcuSatiri(yolcu));
+    }
+
+    // yolcular.abg'deki her yolcuyu ucus koduna gore ilgili ucusun yolcu listesine yukler
+    public static void dosyadanYolculariYukle(UcusBagliListe ucusListesi) {
+        try {
+            BufferedReader br = new BufferedReader(new FileReader(YOLCU_DOSYASI));
+            String satir = br.readLine();
+            while (satir != null) {
+                String[] veriler = satir.split(";");
+
+                // bos veya bozuk satirlari atla
+                if (!satir.trim().isEmpty() && veriler.length == 5) {
+                    UcusNode ucus = ucusListesi.ucusBul(veriler[4]);
+
+                    // ucusu silinmis yolcular yuklenmez
+                    if (ucus != null) {
+                        ucus.yolcular.dosyadanYolcuEkle(veriler[0], veriler[1], veriler[2], veriler[3], veriler[4]);
+                    }
+                }
+                satir = br.readLine();
+            }
+            br.close();
+        } catch (IOException e) {
+            System.out.println("Yolcu dosyasi okuma hatasi: " + e.getMessage());
+        }
     }
 
     // Silinen yolcunun satirini yolcular.abg dosyasindan kaldirir.

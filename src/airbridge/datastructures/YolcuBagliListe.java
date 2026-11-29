@@ -24,6 +24,17 @@ public class YolcuBagliListe {
         return true;
     }
 
+    // Program acilisinda yolcular.abg'den okunan yolcuyu listeye ekler,
+    // kayit zaten dosyada oldugu icin tekrar dosyaya yazmaz
+    public boolean dosyadanYolcuEkle(String tcNo, String adSoyad, String biletNo, String koltukNo, String ucusKodu) {
+        if (koltukDoluMu(koltukNo)) {
+            return false;
+        }
+
+        sonaEkle(new YolcuNode(tcNo, adSoyad, biletNo, koltukNo, ucusKodu));
+        return true;
+    }
+
     // Dugumu listenin sonuna baglar (dosyaya yazmaz)
     private void sonaEkle(YolcuNode yeniYolcu) {
         // liste bossa ilk yolcu head

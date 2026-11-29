@@ -1,5 +1,6 @@
 package airbridge;
 
+import airbridge.model.YolcuNode;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
@@ -73,5 +74,19 @@ public class DosyaYoneticisi {
     // UcusBagliListe sinifinin tum ucuslari kaydetmesi icin
     public static void ucuslariDosyayaKaydet(String tumVeriler) {
         dosyayiYenidenYaz(UCUS_DOSYASI, tumVeriler);
+    }
+
+    // Yolcuyu yolcular.abg formatina cevirir: tc;adSoyad;biletNo;koltukNo;ucusKodu
+    private static String yolcuSatiri(YolcuNode yolcu) {
+        return yolcu.tcNo + ";" +
+               yolcu.adSoyad + ";" +
+               yolcu.biletNo + ";" +
+               yolcu.koltukNo + ";" +
+               yolcu.ucusKodu;
+    }
+
+    // Yeni kaydedilen yolcuyu yolcular.abg dosyasinin sonuna ekler
+    public static void yolcuyuDosyayaEkle(YolcuNode yolcu) {
+        dosyayaSatirYaz(YOLCU_DOSYASI, yolcuSatiri(yolcu));
     }
 }

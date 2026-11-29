@@ -1,5 +1,6 @@
 package airbridge.datastructures;
 
+import airbridge.DosyaYoneticisi;
 import airbridge.model.YolcuNode;
 
 // Bir ucusa ait yolculari tutan tek yonlu bagli liste
@@ -10,27 +11,33 @@ public class YolcuBagliListe {
         this.head = null;
     }
 
-    // Yeni yolcuyu listenin sonuna ekler, koltuk doluysa eklemez ve false doner
+    // Yeni yolcuyu listenin sonuna ekler ve yolcular.abg dosyasina kaydeder,
+    // koltuk doluysa eklemez ve false doner
     public boolean yolcuEkle(String tcNo, String adSoyad, String biletNo, String koltukNo, String ucusKodu) {
         if (koltukDoluMu(koltukNo)) {
             return false;
         }
 
         YolcuNode yeniYolcu = new YolcuNode(tcNo, adSoyad, biletNo, koltukNo, ucusKodu);
+        sonaEkle(yeniYolcu);
+        DosyaYoneticisi.yolcuyuDosyayaEkle(yeniYolcu);
+        return true;
+    }
 
-        // liste bossa ilk yolcu head olur
+    // Dugumu listenin sonuna baglar (dosyaya yazmaz)
+    private void sonaEkle(YolcuNode yeniYolcu) {
+        // liste bossa ilk yolcu head
         if (head == null) {
             head = yeniYolcu;
-            return true;
+            return;
         }
 
-        // son dugume kadar ilerle
+        // son dugume  git
         YolcuNode gecici = head;
         while (gecici.next != null) {
             gecici = gecici.next;
         }
         gecici.next = yeniYolcu;
-        return true;
     }
 
     // Verilen koltukta bu ucusta oturan bir yolcu var mi kontrol eder

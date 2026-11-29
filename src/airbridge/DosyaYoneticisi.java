@@ -123,6 +123,11 @@ public class DosyaYoneticisi {
         yolcuSatirlariniTemizle(yolcu.ucusKodu, yolcu.koltukNo);
     }
 
+    // Ucus silindiginde o ucusa ait tum yolcu satirlarini kaldirir
+    public static void ucusunYolculariniDosyadanSil(String ucusKodu) {
+        yolcuSatirlariniTemizle(ucusKodu, null);
+    }
+
     // koltukNo null ise o ucusa ait tum yolcu satirlari silinir
     private static void yolcuSatirlariniTemizle(String ucusKodu, String koltukNo) {
         String kalanSatirlar = "";

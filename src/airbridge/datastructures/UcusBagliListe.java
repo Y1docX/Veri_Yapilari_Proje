@@ -71,6 +71,7 @@ public boolean ucusSil(String ucusKodu) {
     if (head.ucusKodu.equals(ucusKodu)) {
         head = head.next;
         ucuslariKaydet();
+        DosyaYoneticisi.ucusunYolculariniDosyadanSil(ucusKodu);
         return true;
     }
 
@@ -81,6 +82,7 @@ public boolean ucusSil(String ucusKodu) {
         if (gecici.next.ucusKodu.equals(ucusKodu)) {
             gecici.next = gecici.next.next;
             ucuslariKaydet();
+            DosyaYoneticisi.ucusunYolculariniDosyadanSil(ucusKodu);
             return true;
         }
 

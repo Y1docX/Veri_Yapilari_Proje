@@ -60,7 +60,9 @@ public class YolcuBagliListe {
 
         // silinecek yolcu head ise head'i bir sonrakine kaydir
         if (head.tcNo.equals(aranan) || head.biletNo.equals(aranan)) {
+            YolcuNode silinen = head;
             head = head.next;
+            DosyaYoneticisi.yolcuyuDosyadanSil(silinen);
             return true;
         }
 
@@ -70,6 +72,7 @@ public class YolcuBagliListe {
             YolcuNode simdiki = onceki.next;
             if (simdiki.tcNo.equals(aranan) || simdiki.biletNo.equals(aranan)) {
                 onceki.next = simdiki.next;
+                DosyaYoneticisi.yolcuyuDosyadanSil(simdiki);
                 return true;
             }
             onceki = simdiki;

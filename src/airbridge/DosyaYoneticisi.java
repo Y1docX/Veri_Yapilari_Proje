@@ -89,4 +89,39 @@ public class DosyaYoneticisi {
     public static void yolcuyuDosyayaEkle(YolcuNode yolcu) {
         dosyayaSatirYaz(YOLCU_DOSYASI, yolcuSatiri(yolcu));
     }
+
+    // Silinen yolcunun satirini yolcular.abg dosyasindan kaldirir.
+    // Ayni ucusta koltuk no tekrar edemedigi icin ucus kodu + koltuk no ile eslestirilir.
+    public static void yolcuyuDosyadanSil(YolcuNode yolcu) {
+        yolcuSatirlariniTemizle(yolcu.ucusKodu, yolcu.koltukNo);
+    }
+
+    // koltukNo null ise o ucusa ait tum yolcu satirlari silinir
+    private static void yolcuSatirlariniTemizle(String ucusKodu, String koltukNo) {
+        String kalanSatirlar = "";
+
+        try {
+            BufferedReader br = new BufferedReader(new FileReader(YOLCU_DOSYASI));
+            String satir = br.readLine();
+            while (satir != null) {
+                if (!satir.trim().isEmpty()) {
+                    String[] veriler = satir.split(";");
+                    boolean silinecek = veriler.length == 5
+                            && veriler[4].equals(ucusKodu)
+                            && (koltukNo == null || veriler[3].equalsIgnoreCase(koltukNo));
+
+                    if (!silinecek) {
+                        kalanSatirlar += satir + "\n";
+                    }
+                }
+                satir = br.readLine();
+            }
+            br.close();
+        } catch (IOException e) {
+            System.out.println("Yolcu dosyasi okuma hatasi: " + e.getMessage());
+            return; // okunamadiysa dosyayi bosaltmamak icin yazma yapma
+        }
+
+        dosyayiYenidenYaz(YOLCU_DOSYASI, kalanSatirlar);
+    }
 }

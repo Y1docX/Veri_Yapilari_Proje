@@ -19,6 +19,7 @@ public class Main {
         // Program basladiginda ucuslar.abg ve yolcular.abg dosyalarini kontrol et/olustur
         DosyaYoneticisi.dosyalariKontrolEt();
         ucusListesi.dosyadanUcuslariYukle();
+        kule.dosyadanYukle(PistVeDiziler.TANIM_DOSYASI);
 
         int secim = -1;
 
@@ -70,14 +71,17 @@ public class Main {
         if (altSecim == 1) {
             System.out.print("Ucus Kodu (Orn: TK2026): ");
             String kod = input.nextLine();
-            System.out.print("Ucak ID: ");
-            String ucakId = input.nextLine();
-            System.out.print("Havayolu: ");
-            String havayolu = input.nextLine();
-            System.out.print("Kalkis Yeri: ");
-            String kalkis = input.nextLine();
-            System.out.print("Varis Yeri: ");
-            String varis = input.nextLine();
+            String ucakId = listedenSec("Ucak ID", kule.getUcakIdleri());
+            String havayolu = listedenSec("Havayolu", kule.getHavayollari());
+            String kalkis = listedenSec("Kalkis Yeri", kule.getSehirler());
+            String varis = listedenSec("Varis Yeri", kule.getSehirler());
+
+            // elle yazilan yeni degerler listeye eklenir, zaten varsa ekleme false doner
+            kule.ucakIdEkle(ucakId);
+            kule.havayoluEkle(havayolu);
+            kule.sehirEkle(kalkis);
+            kule.sehirEkle(varis);
+
             System.out.print("Tarih (GG.AA.YYYY): ");
             String tarih = input.nextLine();
             System.out.print("Kalkis Saati (SS:DD): ");
@@ -136,11 +140,34 @@ public class Main {
         }
     }
 
+    // secenekleri numarali listeler, secilen degeri dondurur; 0 secilirse kullanici yeni deger yazar
+    public static String listedenSec(String baslik, String[] secenekler) {
+        System.out.println(baslik + ":");
+        for (int i = 0; i < secenekler.length; i++) {
+            System.out.println((i + 1) + ") " + secenekler[i]);
+        }
+        System.out.println("0) Listede yok, yeni ekle");
+        System.out.print("Secim: ");
+        int secim = input.nextInt();
+        input.nextLine();
+
+        if (secim >= 1 && secim <= secenekler.length) {
+            return secenekler[secim - 1];
+        }
+
+        System.out.print("Yeni " + baslik + ": ");
+        return input.nextLine().trim();
+    }
+
     public static void kuleMenu() {
         System.out.println("\n-- Hava Trafik Kontrol Kulesi --");
         System.out.println("1. Pist Durumlarini Goruntule");
         System.out.println("2. Pist Musaitlik Durumu Degistir");
         System.out.println("3. Pist Bekleme Sirasi (Queue)");
+        System.out.println("4. Yeni Pist Ekle");
+        System.out.println("5. Pist Sil");
+        System.out.println("6. Siradaki Ucaga Otomatik Pist Ver");
+        System.out.println("7. Tanimlar (Havayolu / Sehir / Ucak ID)");
         System.out.println("0. Geri Don");
         System.out.print("Secim: ");
         int altSecim = input.nextInt();
@@ -155,8 +182,90 @@ public class Main {
             case 3:
                 pistKuyruguMenu();
                 break;
+            case 4:
+                int yeniPistNo = kule.pistEkle();
+                System.out.println("Pist-" + yeniPistNo + " eklendi. Toplam pist: " + kule.pistSayisi());
+                break;
+            case 5:
+                pistSil();
+                break;
+            case 6:
+                siradakineIzinVer();
+                break;
+            case 7:
+                tanimMenu();
+                break;
             default:
                 break;
+        }
+    }
+
+    public static void pistSil() {
+        kule.pistleriGoster();
+        System.out.print("Silinecek pist no: ");
+        int pistNo = input.nextInt();
+
+        if (kule.pistSil(pistNo)) {
+            System.out.println("Pist silindi. Toplam pist: " + kule.pistSayisi());
+        } else {
+            System.out.println("Silinemedi (pist yok veya uzerinde ucak var).");
+        }
+    }
+
+    // kuyrugun basindaki ucaga ilk musait pisti verir
+    public static void siradakineIzinVer() {
+        // izin verilince ucak kuyruktan cikar, bilgisini once al
+        KuyrukNode siradaki = pistKuyrugu.siradakiUcus();
+        int pistNo = kule.siradakineIzinVer(pistKuyrugu);
+
+        if (pistNo == -1) {
+            System.out.println("Izin verilemedi (kuyruk bos veya musait pist yok).");
+            return;
+        }
+
+        System.out.println(siradaki.ucusKodu + " ucusuna Pist-" + pistNo
+                + " verildi (" + siradaki.islemTipi + ").");
+    }
+
+    // calisirken yeni havayolu, sehir ve ucak ID tanimlanan menu
+    public static void tanimMenu() {
+        System.out.println("\n-- Tanimlar --");
+        System.out.println("1. Havayolu Ekle");
+        System.out.println("2. Sehir Ekle");
+        System.out.println("3. Ucak ID Ekle");
+        System.out.println("4. Tum Tanimlari Listele");
+        System.out.println("0. Geri Don");
+        System.out.print("Secim: ");
+        int secim = input.nextInt();
+        input.nextLine();
+
+        if (secim == 4) {
+            kule.havayollariniGoster();
+            kule.sehirleriGoster();
+            kule.ucakIdleriniGoster();
+            return;
+        }
+
+        if (secim < 1 || secim > 3) {
+            return;
+        }
+
+        System.out.print("Yeni deger: ");
+        String deger = input.nextLine();
+
+        boolean eklendi;
+        if (secim == 1) {
+            eklendi = kule.havayoluEkle(deger);
+        } else if (secim == 2) {
+            eklendi = kule.sehirEkle(deger);
+        } else {
+            eklendi = kule.ucakIdEkle(deger);
+        }
+
+        if (eklendi) {
+            System.out.println("Eklendi.");
+        } else {
+            System.out.println("Eklenemedi (bos veya zaten var).");
         }
     }
 

@@ -7,6 +7,7 @@ import airbridge.model.UcusNode;
 public class UcusHashTable {
     private HashNode[] kovalar;  // her kova bir bagli listenin basi
     private int kovaSayisi;
+    private int ucusSayisi;      // tablodaki toplam ucus sayisi
 
     public UcusHashTable(int kovaSayisi) {
         this.kovaSayisi = kovaSayisi;
@@ -21,5 +22,39 @@ public class UcusHashTable {
             toplam = (toplam * 31 + ucusKodu.charAt(i)) % kovaSayisi;
         }
         return toplam;
+    }
+
+    // ucusu kendi kovasina ekler, ayni kodlu ucus varsa onu gunceller
+    public void ekle(UcusNode ucus) {
+        int kova = hashHesapla(ucus.ucusKodu);
+
+        HashNode gecici = kovalar[kova];
+        while (gecici != null) {
+            if (gecici.ucusKodu.equals(ucus.ucusKodu)) {
+                gecici.ucus = ucus;
+                return;
+            }
+            gecici = gecici.next;
+        }
+
+        // yeni dugumu zincirin basina ekle, sonuna kadar gezmeye gerek kalmaz
+        HashNode yeniDugum = new HashNode(ucus.ucusKodu, ucus);
+        yeniDugum.next = kovalar[kova];
+        kovalar[kova] = yeniDugum;
+        ucusSayisi++;
+    }
+
+    // ucus koduna gore ucusu bulur, yoksa null
+    public UcusNode ara(String ucusKodu) {
+        HashNode gecici = kovalar[hashHesapla(ucusKodu)];
+
+        while (gecici != null) {
+            if (gecici.ucusKodu.equals(ucusKodu)) {
+                return gecici.ucus;
+            }
+            gecici = gecici.next;
+        }
+
+        return null;
     }
 }

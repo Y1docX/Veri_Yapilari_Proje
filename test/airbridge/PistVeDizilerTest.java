@@ -1,5 +1,6 @@
 package airbridge;
 
+import airbridge.datastructures.PistKuyrugu;
 import airbridge.datastructures.PistVeDiziler;
 
 // Pist islemlerini elle kontrol eden basit test (kutuphane kullanmadan)
@@ -31,6 +32,47 @@ public class PistVeDizilerTest {
         kontrol("bakima alinan pist atanmamali", kule.pistiBakimaAl(1) && kule.bosPistBul() == -1);
         kontrol("bakimdaki pist dolu yapilamamali", !kule.pistDurumuDegistir(1, false, "TK1"));
         kontrol("olmayan pist icin false donmeli", !kule.pistDurumuDegistir(9, true, "YOK"));
+
+        // dinamik pist ekleme / silme
+        PistVeDiziler yeniKule = new PistVeDiziler(1);
+        int eklenen = yeniKule.pistEkle();
+        kontrol("pistEkle yeni numara vermeli", eklenen == 2 && yeniKule.pistSayisi() == 2);
+        yeniKule.ucusaPistAta("TK1");
+        kontrol("dolu pist silinememeli", !yeniKule.pistSil(1));
+        kontrol("musait pist silinebilmeli", yeniKule.pistSil(2) && yeniKule.pistSayisi() == 1);
+        kontrol("olmayan pist silinememeli", !yeniKule.pistSil(2));
+        kontrol("silinen numara tekrar verilmemeli", yeniKule.pistEkle() == 3);
+        kontrol("musaitPistSayisi dogru olmali", yeniKule.musaitPistSayisi() == 1);
+
+        PistVeDiziler buyuk = new PistVeDiziler(0);
+        for (int i = 0; i < 20; i++) {
+            buyuk.pistEkle();
+        }
+        boolean hepsiVar = buyuk.pistSayisi() == 20;
+        for (int no = 1; no <= 20; no++) {
+            hepsiVar = hepsiVar && buyuk.pistDurumuDegistir(no, true, "YOK");
+        }
+        kontrol("kapasiteyi asan pistlerin hepsi bulunmali", hepsiVar && buyuk.bosPistBul() == 1);
+
+        // havayolu ekleme
+        int onceki = kule.getHavayollari().length;
+        kontrol("yeni havayolu eklenmeli", kule.havayoluEkle("Corendon"));
+        kontrol("tekrar eden havayolu eklenmemeli", !kule.havayoluEkle("Corendon"));
+        kontrol("bos havayolu eklenmemeli", !kule.havayoluEkle("   ") && !kule.havayoluEkle(null));
+        kontrol("havayolu sayisi 1 artmali", kule.getHavayollari().length == onceki + 1);
+        kontrol("sehir/ucakId/saat eklenebilmeli", kule.sehirEkle("ASR - Kayseri")
+                && kule.ucakIdEkle("TC-XYZ") && kule.saatEkle("03:00") && !kule.saatEkle("03:00"));
+
+        // kuyruktaki ucaga pist verme
+        PistVeDiziler kule2 = new PistVeDiziler(1);
+        PistKuyrugu kuyruk = new PistKuyrugu();
+        kontrol("bos kuyrukta -1 donmeli", kule2.siradakineIzinVer(kuyruk) == -1);
+        kuyruk.sirayaEkle("TK10", "Kalkis");
+        kuyruk.sirayaEkle("PC20", "Inis");
+        kontrol("siradaki ucak bos pist almali", kule2.siradakineIzinVer(kuyruk) == 1
+                && kuyruk.siradakiUcus().ucusKodu.equals("PC20"));
+        kontrol("pist yokken -1 donmeli ve ucak kuyrukta kalmali", kule2.siradakineIzinVer(kuyruk) == -1
+                && kuyruk.siradakiUcus().ucusKodu.equals("PC20"));
 
         System.out.println(hataSayisi == 0 ? "\nTum testler gecti." : "\nHata sayisi: " + hataSayisi);
     }

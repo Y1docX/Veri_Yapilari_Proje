@@ -194,6 +194,11 @@ public class PistVeDiziler {
         return pistler.boyut();
     }
 
+    // arayuzun pistleri tabloda gosterebilmesi icin siradaki pisti verir, sinir disiysa null
+    public Pist pistGetir(int indeks) {
+        return pistler.getir(indeks);
+    }
+
     public int musaitPistSayisi() {
         int sayac = 0;
         for (int i = 0; i < pistler.boyut(); i++) {

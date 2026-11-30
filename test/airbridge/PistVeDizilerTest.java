@@ -43,6 +43,9 @@ public class PistVeDizilerTest {
         kontrol("olmayan pist silinememeli", !yeniKule.pistSil(2));
         kontrol("silinen numara tekrar verilmemeli", yeniKule.pistEkle() == 3);
         kontrol("musaitPistSayisi dogru olmali", yeniKule.musaitPistSayisi() == 1);
+        kontrol("pistGetir siradaki pisti vermeli, sinir disinda null donmeli",
+                yeniKule.pistGetir(0).pistNo == 1 && yeniKule.pistGetir(0).aktifUcusKodu.equals("TK1")
+                && yeniKule.pistGetir(5) == null);
 
         PistVeDiziler buyuk = new PistVeDiziler(0);
         for (int i = 0; i < 20; i++) {

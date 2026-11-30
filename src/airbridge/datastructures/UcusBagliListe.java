@@ -241,4 +241,7 @@ public void rotayaGoreAra(String kalkis, String varis) {
         System.out.println("Bu rotaya ait ucus bulunamadi.");
     }
 }
+public UcusNode getHead() {
+        return head;
+    }
 }

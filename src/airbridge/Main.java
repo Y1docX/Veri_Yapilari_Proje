@@ -2,7 +2,9 @@ package airbridge;
 
 import airbridge.datastructures.PistKuyrugu;
 import airbridge.datastructures.PistVeDiziler;
+import airbridge.datastructures.UcusAgaci;
 import airbridge.datastructures.UcusBagliListe;
+import airbridge.datastructures.UcusHashTable;
 import airbridge.model.FlightStatus;
 import airbridge.model.KuyrukNode;
 import airbridge.model.UcusNode;
@@ -14,11 +16,13 @@ public class Main {
     static PistVeDiziler kule = new PistVeDiziler(4);
     static PistKuyrugu pistKuyrugu = new PistKuyrugu();
     static UcusBagliListe ucusListesi = new UcusBagliListe();
+    static UcusHashTable ucusHashTablosu = new UcusHashTable();
 
     public static void main(String[] args) {
         // Program basladiginda ucuslar.abg ve yolcular.abg dosyalarini kontrol et/olustur
         DosyaYoneticisi.dosyalariKontrolEt();
         ucusListesi.dosyadanUcuslariYukle();
+        hashTablosunuDoldur();
         kule.dosyadanYukle(PistVeDiziler.TANIM_DOSYASI);
 
         int secim = -1;
@@ -53,6 +57,15 @@ public class Main {
                 default:
                     System.out.println("Hatali secim yaptiniz!");
             }
+        }
+    }
+
+    // Bagli listedeki tum ucuslari Hash Tablosuna aktarir
+    private static void hashTablosunuDoldur() {
+        UcusNode gecici = ucusListesi.getHead();
+        while (gecici != null) {
+            ucusHashTablosu.ekle(gecici);
+            gecici = gecici.next;
         }
     }
 
@@ -91,12 +104,14 @@ public class Main {
 
             UcusNode yeni = new UcusNode(kod, ucakId, havayolu, kalkis, varis, tarih, kSaat, vSaat);
             ucusListesi.ucusEkle(yeni);
+            ucusHashTablosu.ekle(yeni);
             System.out.println("Ucus basariyla eklendi ve kaydedildi.");
 
         } else if (altSecim == 2) {
             System.out.print("Silinecek Ucus Kodu: ");
             String silKod = input.nextLine();
             if (ucusListesi.ucusSil(silKod)) {
+                ucusHashTablosu.sil(silKod);
                 System.out.println("Ucus silindi.");
             } else {
                 System.out.println("Bu kodla bir ucus bulunamadi.");
@@ -420,19 +435,51 @@ public class Main {
 
     public static void sorgulamaMenu() {
         System.out.println("\n-- Ucus Sorgulama ve Siralama --");
-        System.out.println("1. Ucus Kodu veya Ucak ID ile Ara (Hash Table)");
+        System.out.println("1. Ucus Kodu ile Hizli Ara (Hash Table)");
         System.out.println("2. Kalkis - Varis Yerine Gore Ara");
-        System.out.println("3. Kalkis Saatine Gore Sirala (Tree)");
+        System.out.println("3. Kalkis Saatine Gore Sirala (BST)");
         System.out.println("0. Geri Don");
         System.out.print("Secim: ");
         int altSecim = input.nextInt();
+        input.nextLine();
 
         switch (altSecim) {
             case 1:
+                System.out.print("Aranacak Ucus Kodu: ");
+                String kod = input.nextLine();
+                UcusNode bulunan = ucusHashTablosu.ara(kod);
+                if (bulunan != null) {
+                    System.out.println("\nUcus Bulundu (Hash Table):");
+                    System.out.println("Kod: " + bulunan.ucusKodu
+                            + " | Havayolu: " + bulunan.havayolu
+                            + " | Rota: " + bulunan.kalkisYeri + " -> " + bulunan.varisYeri
+                            + " | Tarih: " + bulunan.tarih
+                            + " | Saat: " + bulunan.kalkisSaati + " - " + bulunan.varisSaati
+                            + " | Durum: " + bulunan.durum.getLabel());
+                } else {
+                    System.out.println("Bu koda ait ucus bulunamadi.");
+                }
                 break;
             case 2:
+                System.out.print("Kalkis Yeri: ");
+                String kalkis = input.nextLine();
+                System.out.print("Varis Yeri: ");
+                String varis = input.nextLine();
+                ucusListesi.rotayaGoreAra(kalkis, varis);
                 break;
             case 3:
+                UcusNode gecici = ucusListesi.getHead();
+                if (gecici == null) {
+                    System.out.println("Siralanacak ucus bulunamadi.");
+                    break;
+                }
+                UcusAgaci agac = new UcusAgaci();
+                while (gecici != null) {
+                    agac.ekle(gecici);
+                    gecici = gecici.next;
+                }
+                System.out.println("\n-- Kalkis Saatine Gore Sirali Ucuslar (BST) --");
+                agac.saateGoreSirala();
                 break;
             default:
                 break;

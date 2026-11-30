@@ -15,7 +15,7 @@ public class PistVeDizilerTest {
         }
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws java.io.IOException {
         PistVeDiziler kule = new PistVeDiziler(2);
 
         kontrol("ilk bos pist 1 numarali olmali", kule.bosPistBul() == 1);
@@ -110,6 +110,36 @@ public class PistVeDizilerTest {
         kontrol("bozuk satirlar atlanmali, saglam olanlar okunmali",
                 bozuk.getHavayollari().length == 1 && bozuk.pistSayisi() == 1
                 && bozuk.bosPistBul() == -1 && bozuk.pistEkle() == 4);
+
+        // ayni pist numarasi dosyada iki kez yazilmissa ilki gecerli olmali
+        DosyaYoneticisi.dosyayiYenidenYaz(yol, "PIST;1;MUSAIT;YOK\nPIST;1;DOLU;TK9\nPIST;2;MUSAIT;YOK\n");
+        PistVeDiziler tekrarli = new PistVeDiziler(0);
+        tekrarli.dosyadanYukle(yol);
+        kontrol("tekrar eden pist numarasi atlanmali",
+                tekrarli.pistSayisi() == 2 && tekrarli.musaitPistSayisi() == 2);
+
+        tekrarli.pistDurumuDegistir(1, false, "TK;1");
+        PistVeDiziler noktali = new PistVeDiziler(0);
+        noktali.dosyadanYukle(yol);
+        kontrol("; iceren ucus kodu dosyadan ayni geri gelmeli",
+                noktali.pistGetir(0).aktifUcusKodu.equals("TK;1"));
+
+        noktali.pistDurumuDegistir(1, true, "YOK");
+        noktali.pistSil(1);
+        noktali.pistSil(2);
+        PistVeDiziler pistsiz = new PistVeDiziler(4);
+        pistsiz.dosyadanYukle(yol);
+        kontrol("tum pistler silindiyse yeniden acilista geri gelmemeli", pistsiz.pistSayisi() == 0);
+        kontrol("pistsiz kulede yeni pist 1 numarayi almali", pistsiz.pistEkle() == 1);
+
+        // okunamayan (UTF-8 olmayan) dosya sonraki degisiklikte ezilmemeli
+        byte[] bozukBaytlar = {'S', 'E', 'H', 'I', 'R', ';', (byte) 0xDD, '\n'};
+        java.nio.file.Files.write(java.nio.file.Path.of(yol), bozukBaytlar);
+        PistVeDiziler okunamayan = new PistVeDiziler(2);
+        okunamayan.dosyadanYukle(yol);
+        okunamayan.pistEkle();
+        kontrol("okunamayan dosyanin uzerine yazilmamali",
+                java.nio.file.Files.size(java.nio.file.Path.of(yol)) == bozukBaytlar.length);
 
         new java.io.File(yol).delete();
 

@@ -40,6 +40,8 @@ public class PistVeDiziler {
                 satirlariIsle(Files.readString(dosya).split("\n"));
             } catch (IOException e) {
                 System.out.println("Tanim dosyasi okuma hatasi: " + e.getMessage());
+                // okunamayan dosyaya kayit acilirsa ilk degisiklikte icindeki veri ezilir
+                return;
             }
         }
 
@@ -52,10 +54,13 @@ public class PistVeDiziler {
 
     // her satir "TUR;deger" bicimindedir, bozuk satirlar atlanir
     private void satirlariIsle(String[] satirlar) {
-        DinamikDizi<Pist> okunanPistler = new DinamikDizi<>();
+        // dosya okunduysa pistler oradan gelir, constructor'in actiklari birakilir
+        pistler = new DinamikDizi<>();
+        sonPistNo = 0;
 
         for (String satir : satirlar) {
-            String[] parca = satir.trim().split(";");
+            // ucus kodu son alan, icinde ; olsa da bolunmesin diye en fazla 4 parca
+            String[] parca = satir.trim().split(";", 4);
             if (parca.length < 2) {
                 continue;
             }
@@ -67,24 +72,16 @@ public class PistVeDiziler {
                 case "SAAT" -> benzersizEkle(saatler, parca[1]);
                 case "PIST" -> {
                     Pist pist = pistOku(parca);
-                    if (pist != null) {
-                        okunanPistler.ekle(pist);
+                    // ayni numara dosyada iki kez varsa ilki gecerli, ikincisi atlanir
+                    if (pist != null && pistIndeksiBul(pist.pistNo) == -1) {
+                        pistler.ekle(pist);
+                        // yeni pist numarasi dosyadaki en buyuk numaradan devam etsin
+                        if (pist.pistNo > sonPistNo) {
+                            sonPistNo = pist.pistNo;
+                        }
                     }
                 }
                 default -> { } // taninmayan satir atlanir
-            }
-        }
-
-        // dosyada pist varsa constructor'in actigi pistlerin yerine onlar gecer
-        if (okunanPistler.boyut() > 0) {
-            pistler = okunanPistler;
-
-            // yeni pist numarasi dosyadaki en buyuk numaradan devam etsin
-            sonPistNo = 0;
-            for (int i = 0; i < pistler.boyut(); i++) {
-                if (pistler.getir(i).pistNo > sonPistNo) {
-                    sonPistNo = pistler.getir(i).pistNo;
-                }
             }
         }
     }

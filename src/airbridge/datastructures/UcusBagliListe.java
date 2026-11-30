@@ -216,4 +216,29 @@ private String dosyaFormatinaCevir(UcusNode ucus) {
            ucus.varisSaati + ";" +
            ucus.durum.name();
 }
+public void rotayaGoreAra(String kalkis, String varis) {
+
+    UcusNode gecici = head;
+    boolean bulundu = false;
+
+    while (gecici != null) {
+
+        if (gecici.kalkisYeri.equals(kalkis) &&
+            gecici.varisYeri.equals(varis)) {
+
+            System.out.println(gecici.ucusKodu + " - "
+                    + gecici.kalkisYeri + " - "
+                    + gecici.varisYeri + " - "
+                    + gecici.kalkisSaati);
+
+            bulundu = true;
+        }
+
+        gecici = gecici.next;
+    }
+
+    if (bulundu == false) {
+        System.out.println("Bu rotaya ait ucus bulunamadi.");
+    }
+}
 }

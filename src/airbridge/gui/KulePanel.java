@@ -112,7 +112,8 @@ public class KulePanel extends JPanel {
 
         kuyrukUcusKodu.setName("kuyrukUcusKodu");
         islemTipi.setName("islemTipi");
-        JPanel butonlar = new JPanel(new GridLayout(2, 1, 0, 4));
+        // iki tablonun alti ayni hizada bitsin diye pist bolumu gibi uc satir, sonuncusu bos
+        JPanel butonlar = new JPanel(new GridLayout(3, 1, 0, 4));
         butonlar.add(satirOlustur(new JLabel("Ucus Kodu:"), kuyrukUcusKodu, islemTipi,
                 butonOlustur("Kuyruga Ekle", e -> kuyrugaEkle())));
         butonlar.add(satirOlustur(butonOlustur("Siradakine Pist Ver", e -> siradakineIzinVer())));

@@ -43,4 +43,22 @@ public class UcusAgaci {
         }
     }
 }
+public void saateGoreSirala() {
+
+    inorder(kok);
+}
+
+private void inorder(AgacNode dugum) {
+
+    if (dugum == null) {
+        return;
+    }
+
+    inorder(dugum.sol);
+
+    System.out.println(dugum.ucus.ucusKodu + " - "
+            + dugum.ucus.kalkisSaati);
+
+    inorder(dugum.sag);
+}
 }

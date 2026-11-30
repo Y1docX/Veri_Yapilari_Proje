@@ -74,6 +74,42 @@ public class PistVeDizilerTest {
         kontrol("pist yokken -1 donmeli ve ucak kuyrukta kalmali", kule2.siradakineIzinVer(kuyruk) == -1
                 && kuyruk.siradakiUcus().ucusKodu.equals("PC20"));
 
+        // dosyaya kaydetme ve dosyadan yukleme (gecici dosya ile, gercek tanimlar.abg'ye dokunmaz)
+        String yol = System.getProperty("java.io.tmpdir") + "/airbridge-test-tanimlar.abg";
+        new java.io.File(yol).delete();
+
+        PistVeDiziler kayitli = new PistVeDiziler(2);
+        kayitli.dosyadanYukle(yol);
+        kontrol("dosya yoksa olusturulmali ve pistler kalmali",
+                new java.io.File(yol).exists() && kayitli.pistSayisi() == 2);
+        kontrol("dosya yokken listeler bos baslamali", kayitli.getHavayollari().length == 0);
+
+        kayitli.havayoluEkle("Corendon");
+        kayitli.sehirEkle("TZX - Trabzon");
+        kayitli.pistEkle();
+        kayitli.pistiBakimaAl(1);
+        kayitli.ucusaPistAta("TK77");
+        kontrol("; iceren deger eklenmemeli", !kayitli.havayoluEkle("Bozuk;Deger"));
+
+        PistVeDiziler yeniden = new PistVeDiziler(0);
+        yeniden.dosyadanYukle(yol);
+        kontrol("eklenen havayolu ve sehir dosyadan geri gelmeli",
+                yeniden.getHavayollari().length == 1 && yeniden.getHavayollari()[0].equals("Corendon")
+                && yeniden.getSehirler().length == 1 && yeniden.getSehirler()[0].equals("TZX - Trabzon"));
+        kontrol("pist sayisi ve durumlari dosyadan geri gelmeli",
+                yeniden.pistSayisi() == 3 && yeniden.bosPistBul() == 3 && yeniden.musaitPistSayisi() == 1);
+        kontrol("yeni pist numarasi kaldigi yerden devam etmeli", yeniden.pistEkle() == 4);
+
+        DosyaYoneticisi.dosyayiYenidenYaz(yol,
+                "HAVAYOLU;AJet\nSACMA SATIR\nPIST;x;MUSAIT;YOK\nPIST;7;UCUYOR;YOK\nPIST;3;DOLU;TK9\n");
+        PistVeDiziler bozuk = new PistVeDiziler(2);
+        bozuk.dosyadanYukle(yol);
+        kontrol("bozuk satirlar atlanmali, saglam olanlar okunmali",
+                bozuk.getHavayollari().length == 1 && bozuk.pistSayisi() == 1
+                && bozuk.bosPistBul() == -1 && bozuk.pistEkle() == 4);
+
+        new java.io.File(yol).delete();
+
         System.out.println(hataSayisi == 0 ? "\nTum testler gecti." : "\nHata sayisi: " + hataSayisi);
     }
 }

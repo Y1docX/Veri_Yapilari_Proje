@@ -1,12 +1,18 @@
 package airbridge.datastructures;
 
+import airbridge.DosyaYoneticisi;
 import airbridge.model.KuyrukNode;
 import airbridge.model.Pist;
 import airbridge.model.PistDurumu;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 // Proje formundaki dinamik diziler (DinamikDizi) ve pist yonetimi
 public class PistVeDiziler {
-    // ucus eklerken kullanicinin sececegi veriler, sonradan yenisi eklenebilir
+    public static final String TANIM_DOSYASI = "tanimlar.abg";
+
+    // ucus eklerken kullanicinin sececegi veriler, kodda sabit degil dosyadan gelir
     private DinamikDizi<String> havayollari = new DinamikDizi<>();
     private DinamikDizi<String> sehirler = new DinamikDizi<>();
     private DinamikDizi<String> ucakIdleri = new DinamikDizi<>();
@@ -16,28 +22,115 @@ public class PistVeDiziler {
     private DinamikDizi<Pist> pistler = new DinamikDizi<>();
     private int sonPistNo = 0; // silinen pistin numarasi tekrar verilmesin
 
+    private String dosyaYolu; // null ise degisiklikler sadece bellekte kalir
+
     public PistVeDiziler(int pistSayisi) {
-        String[] ilkHavayollari = {"Turk Hava Yollari", "Pegasus", "AJet", "SunExpress"};
-        String[] ilkSehirler = {"IST - Istanbul", "ESB - Ankara", "ADB - Izmir", "MLX - Malatya", "AYT - Antalya"};
-        String[] ilkUcakIdleri = {"TC-JRO", "TC-NBI", "TC-JHK", "TC-SNN", "TC-LAE"};
-        String[] ilkSaatler = {"06:00", "08:30", "12:00", "14:30", "18:00", "21:45", "23:15"};
-
-        for (String deger : ilkHavayollari) {
-            havayollari.ekle(deger);
-        }
-        for (String deger : ilkSehirler) {
-            sehirler.ekle(deger);
-        }
-        for (String deger : ilkUcakIdleri) {
-            ucakIdleri.ekle(deger);
-        }
-        for (String deger : ilkSaatler) {
-            saatler.ekle(deger);
-        }
-
         // pistleri Pist-1, Pist-2 ... seklinde olustur
         for (int i = 0; i < pistSayisi; i++) {
             pistEkle();
+        }
+    }
+
+    // tanimlari ve pistleri dosyadan okur, sonraki her degisiklik ayni dosyaya kaydedilir
+    public void dosyadanYukle(String dosyaYolu) {
+        Path dosya = Path.of(dosyaYolu);
+
+        if (Files.exists(dosya)) {
+            try {
+                satirlariIsle(Files.readString(dosya).split("\n"));
+            } catch (IOException e) {
+                System.out.println("Tanim dosyasi okuma hatasi: " + e.getMessage());
+            }
+        }
+
+        // kayit en sonda acilir ki okurken her satirda dosya bastan yazilmasin
+        this.dosyaYolu = dosyaYolu;
+        if (!Files.exists(dosya)) {
+            kaydet(); // ilk calistirmada dosyayi olustur
+        }
+    }
+
+    // her satir "TUR;deger" bicimindedir, bozuk satirlar atlanir
+    private void satirlariIsle(String[] satirlar) {
+        DinamikDizi<Pist> okunanPistler = new DinamikDizi<>();
+
+        for (String satir : satirlar) {
+            String[] parca = satir.trim().split(";");
+            if (parca.length < 2) {
+                continue;
+            }
+
+            switch (parca[0]) {
+                case "HAVAYOLU" -> benzersizEkle(havayollari, parca[1]);
+                case "SEHIR" -> benzersizEkle(sehirler, parca[1]);
+                case "UCAKID" -> benzersizEkle(ucakIdleri, parca[1]);
+                case "SAAT" -> benzersizEkle(saatler, parca[1]);
+                case "PIST" -> {
+                    Pist pist = pistOku(parca);
+                    if (pist != null) {
+                        okunanPistler.ekle(pist);
+                    }
+                }
+                default -> { } // taninmayan satir atlanir
+            }
+        }
+
+        // dosyada pist varsa constructor'in actigi pistlerin yerine onlar gecer
+        if (okunanPistler.boyut() > 0) {
+            pistler = okunanPistler;
+
+            // yeni pist numarasi dosyadaki en buyuk numaradan devam etsin
+            sonPistNo = 0;
+            for (int i = 0; i < pistler.boyut(); i++) {
+                if (pistler.getir(i).pistNo > sonPistNo) {
+                    sonPistNo = pistler.getir(i).pistNo;
+                }
+            }
+        }
+    }
+
+    // "PIST;no;DURUM;ucusKodu" satirini Pist nesnesine cevirir, bozuksa null
+    private Pist pistOku(String[] parca) {
+        if (parca.length < 4) {
+            return null;
+        }
+
+        try {
+            int pistNo = Integer.parseInt(parca[1]);
+            Pist pist = new Pist(pistNo, "Pist-" + pistNo);
+            pist.durum = PistDurumu.valueOf(parca[2]);
+            pist.aktifUcusKodu = parca[3];
+            return pist;
+        } catch (IllegalArgumentException e) {
+            return null; // sayi olmayan pist no veya bilinmeyen durum
+        }
+    }
+
+    // tum tanimlari ve pistleri dosyaya bastan yazar
+    private void kaydet() {
+        if (dosyaYolu == null) {
+            return;
+        }
+
+        StringBuilder icerik = new StringBuilder();
+        satirlariYaz(icerik, "HAVAYOLU", havayollari);
+        satirlariYaz(icerik, "SEHIR", sehirler);
+        satirlariYaz(icerik, "UCAKID", ucakIdleri);
+        satirlariYaz(icerik, "SAAT", saatler);
+
+        for (int i = 0; i < pistler.boyut(); i++) {
+            Pist pist = pistler.getir(i);
+            icerik.append("PIST;").append(pist.pistNo).append(";")
+                    .append(pist.durum.name()).append(";")
+                    .append(pist.aktifUcusKodu).append("\n");
+        }
+
+        DosyaYoneticisi.dosyayiYenidenYaz(dosyaYolu, icerik.toString());
+    }
+
+    private void satirlariYaz(StringBuilder icerik, String tur, DinamikDizi<String> dizi) {
+        for (int i = 0; i < dizi.boyut(); i++) {
+            icerik.append(tur).append(";").append(dizi.getir(i)).append("\n");
         }
     }
 
@@ -60,6 +153,11 @@ public class PistVeDiziler {
         return diziyeCevir(havayollari);
     }
 
+    // yeni ucus eklenirken ucak ID'lerini listelemek icin dizinin kopyasini dondurur
+    public String[] getUcakIdleri() {
+        return diziyeCevir(ucakIdleri);
+    }
+
     // numarasi bilinen pistin dizideki yerini bulur, yoksa -1
     private int pistIndeksiBul(int pistNo) {
         for (int i = 0; i < pistler.boyut(); i++) {
@@ -74,6 +172,7 @@ public class PistVeDiziler {
     public int pistEkle() {
         sonPistNo++;
         pistler.ekle(new Pist(sonPistNo, "Pist-" + sonPistNo));
+        kaydet();
         return sonPistNo;
     }
 
@@ -86,7 +185,9 @@ public class PistVeDiziler {
         if (pistler.getir(indeks).durum == PistDurumu.DOLU) {
             return false;
         }
-        return pistler.sil(indeks);
+        pistler.sil(indeks);
+        kaydet();
+        return true;
     }
 
     public int pistSayisi() {
@@ -134,6 +235,7 @@ public class PistVeDiziler {
             pist.durum = PistDurumu.DOLU;
             pist.aktifUcusKodu = ucusKodu;
         }
+        kaydet();
         return true;
     }
 
@@ -178,12 +280,17 @@ public class PistVeDiziler {
         Pist pist = pistler.getir(indeks);
         pist.durum = PistDurumu.BAKIMDA;
         pist.aktifUcusKodu = "YOK";
+        kaydet();
         return true;
     }
 
     // bos veya tekrar eden deger eklenmez
     private boolean benzersizEkle(DinamikDizi<String> dizi, String deger) {
         if (deger == null || deger.trim().isEmpty()) {
+            return false;
+        }
+        // ";" dosyada alan ayiricisi, degerin icinde olursa satir bozulur
+        if (deger.contains(";")) {
             return false;
         }
 
@@ -194,6 +301,7 @@ public class PistVeDiziler {
             }
         }
         dizi.ekle(temiz);
+        kaydet();
         return true;
     }
 

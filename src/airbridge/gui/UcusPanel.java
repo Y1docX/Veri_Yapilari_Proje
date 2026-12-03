@@ -2,6 +2,7 @@ package airbridge.gui;
 
 import airbridge.datastructures.UcusBagliListe;
 import airbridge.model.UcusNode;
+import airbridge.model.FlightStatus;
 import java.awt.*;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -117,15 +118,21 @@ public class UcusPanel extends JPanel {
 
         add(kaydirma, BorderLayout.CENTER);
 
-        // Ucus silme butonu
+        // Alt panel ve butonlar
 
         JPanel altPanel = new JPanel(new FlowLayout());
 
         JButton silButonu = new JButton("Ucus Sil");
+        JButton durumButonu = new JButton("Durum Guncelle");
+        JButton erteleButonu = new JButton("Saat Ertele");
 
         silButonu.addActionListener(e -> ucusSil());
+        durumButonu.addActionListener(e -> durumGuncelle());
+        erteleButonu.addActionListener(e -> saatErtele());
 
         altPanel.add(silButonu);
+        altPanel.add(durumButonu);
+        altPanel.add(erteleButonu);
 
         add(altPanel, BorderLayout.SOUTH);
 
@@ -188,6 +195,25 @@ public class UcusPanel extends JPanel {
 
             JOptionPane.showMessageDialog(this,
                 "Bu ucus kodu zaten mevcut.");
+
+            return;
+        }
+
+        if (!saatGecerli(kalkisSaat) ||
+            !saatGecerli(varisSaat)) {
+
+            JOptionPane.showMessageDialog(this,
+                "Saatleri HH:mm formatinda giriniz.");
+
+            return;
+        }
+
+        if (kod.contains(";") || ucak.contains(";") ||
+            firma.contains(";") || kalkis.contains(";") ||
+            varis.contains(";") || ucusTarihi.contains(";")) {
+
+            JOptionPane.showMessageDialog(this,
+                "Alanlarda noktalı virgul kullanmayiniz.");
 
             return;
         }
@@ -261,5 +287,122 @@ public class UcusPanel extends JPanel {
                     "Ucus bulunamadi.");
             }
         }
+    }
+
+    // Ucus durumunu guncelleme
+
+    private void durumGuncelle() {
+
+        int seciliSatir = tablo.getSelectedRow();
+
+        if (seciliSatir == -1) {
+
+            JOptionPane.showMessageDialog(this,
+                "Lutfen bir ucus seciniz.");
+
+            return;
+        }
+
+        String kod = tablo.getValueAt(
+            seciliSatir, 0).toString();
+
+        FlightStatus yeniDurum = (FlightStatus)
+            JOptionPane.showInputDialog(
+                this,
+                "Yeni ucus durumunu seciniz:",
+                "Durum Guncelleme",
+                JOptionPane.QUESTION_MESSAGE,
+                null,
+                FlightStatus.values(),
+                FlightStatus.ZAMANINDA
+            );
+
+        if (yeniDurum == null) {
+            return;
+        }
+
+        boolean sonuc = ucusListesi.durumGuncelle(
+            kod, yeniDurum);
+
+        if (sonuc) {
+
+            tabloYenile();
+
+            JOptionPane.showMessageDialog(this,
+                "Ucus durumu guncellendi.");
+
+        } else {
+
+            JOptionPane.showMessageDialog(this,
+                "Ucus bulunamadi.");
+        }
+    }
+
+    // Ucus saatini erteleme
+
+    private void saatErtele() {
+
+        int seciliSatir = tablo.getSelectedRow();
+
+        if (seciliSatir == -1) {
+
+            JOptionPane.showMessageDialog(this,
+                "Lutfen bir ucus seciniz.");
+
+            return;
+        }
+
+        String kod = tablo.getValueAt(
+            seciliSatir, 0).toString();
+
+        String yeniKalkis = JOptionPane.showInputDialog(
+            this, "Yeni kalkis saati (HH:mm):");
+
+        if (yeniKalkis == null) {
+            return;
+        }
+
+        String yeniVaris = JOptionPane.showInputDialog(
+            this, "Yeni varis saati (HH:mm):");
+
+        if (yeniVaris == null) {
+            return;
+        }
+
+        yeniKalkis = yeniKalkis.trim();
+        yeniVaris = yeniVaris.trim();
+
+        if (!saatGecerli(yeniKalkis) ||
+            !saatGecerli(yeniVaris)) {
+
+            JOptionPane.showMessageDialog(this,
+                "Saatleri HH:mm formatinda giriniz.");
+
+            return;
+        }
+
+        boolean sonuc = ucusListesi.saatErtele(
+            kod, yeniKalkis, yeniVaris);
+
+        if (sonuc) {
+
+            tabloYenile();
+
+            JOptionPane.showMessageDialog(this,
+                "Ucus saati basariyla guncellendi.");
+
+        } else {
+
+            JOptionPane.showMessageDialog(this,
+                "Ucus bulunamadi.");
+        }
+    }
+
+    // Saat formatini kontrol etme
+
+    private boolean saatGecerli(String saat) {
+
+        return saat.matches(
+            "([01][0-9]|2[0-3]):[0-5][0-9]");
     }
 }

@@ -115,6 +115,11 @@ public class YolcuBagliListe {
         return sayac;
     }
 
+    // Arayuzde (JTable) yolculari gezebilmek icin listenin basini verir
+    public YolcuNode getHead() {
+        return head;
+    }
+
     // Ucustaki tum yolculari alt alta ekrana yazdirir
     public void yolculariGoster() {
         if (head == null) {

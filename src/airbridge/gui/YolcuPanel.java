@@ -295,7 +295,14 @@ public class YolcuPanel extends JPanel {
         String koltuk = tabloModeli.getValueAt(satir, 3).toString();
         String ucusKodu = tabloModeli.getValueAt(satir, 4).toString();
 
-        BiletQR.goster(this, tc, ad, bilet, koltuk, ucusKodu);
+        // QR harici bir servisle uretiliyor; TC/pasaport no tam gonderilmesin (KVKK)
+        BiletQR.goster(this, kimlikMaskele(tc), ad, bilet, koltuk, ucusKodu);
+    }
+
+    // Kimlik numarasinin sadece son 4 hanesini birakir: 12345678901 -> *******8901
+    private static String kimlikMaskele(String kimlik) {
+        int gorunen = Math.min(4, kimlik.length());
+        return "*".repeat(kimlik.length() - gorunen) + kimlik.substring(kimlik.length() - gorunen);
     }
 
     // Bilet no'su verilen yolcunun satirini secip gorunur yapar

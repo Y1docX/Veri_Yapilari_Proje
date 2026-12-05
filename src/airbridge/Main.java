@@ -18,8 +18,19 @@ public class Main {
     static UcusBagliListe ucusListesi = new UcusBagliListe();
     static UcusHashTable ucusHashTablosu = new UcusHashTable();
 
+    // Y1: Sayi yerine harf girilince programin cokmesini engeller
+    private static int sayiOku() {
+        while (true) {
+            String satir = input.nextLine().trim();
+            try {
+                return Integer.parseInt(satir);
+            } catch (NumberFormatException e) {
+                System.out.print("Lutfen gecerli bir sayi girin: ");
+            }
+        }
+    }
+
     public static void main(String[] args) {
-        // Program basladiginda ucuslar.abg ve yolcular.abg dosyalarini kontrol et/olustur
         DosyaYoneticisi.dosyalariKontrolEt();
         ucusListesi.dosyadanUcuslariYukle();
         hashTablosunuDoldur();
@@ -36,7 +47,7 @@ public class Main {
             System.out.println("0 - Cikis");
             System.out.print("Seciminiz: ");
 
-            secim = input.nextInt();
+            secim = sayiOku();
 
             switch (secim) {
                 case 1:
@@ -60,7 +71,6 @@ public class Main {
         }
     }
 
-    // Bagli listedeki tum ucuslari Hash Tablosuna aktarir
     private static void hashTablosunuDoldur() {
         UcusNode gecici = ucusListesi.getHead();
         while (gecici != null) {
@@ -78,38 +88,39 @@ public class Main {
         System.out.println("5. Tum Ucuslari Listele");
         System.out.println("0. Geri Don");
         System.out.print("Secim: ");
-        int altSecim = input.nextInt();
-        input.nextLine();
+        int altSecim = sayiOku();
 
         if (altSecim == 1) {
             System.out.print("Ucus Kodu (Orn: TK2026): ");
-            String kod = input.nextLine();
+            String kod = input.nextLine().trim();
             String ucakId = listedenSec("Ucak ID", kule.getUcakIdleri());
             String havayolu = listedenSec("Havayolu", kule.getHavayollari());
             String kalkis = listedenSec("Kalkis Yeri", kule.getSehirler());
             String varis = listedenSec("Varis Yeri", kule.getSehirler());
 
-            // elle yazilan yeni degerler listeye eklenir, zaten varsa ekleme false doner
             kule.ucakIdEkle(ucakId);
             kule.havayoluEkle(havayolu);
             kule.sehirEkle(kalkis);
             kule.sehirEkle(varis);
 
             System.out.print("Tarih (GG.AA.YYYY): ");
-            String tarih = input.nextLine();
+            String tarih = input.nextLine().trim();
             System.out.print("Kalkis Saati (SS:DD): ");
-            String kSaat = input.nextLine();
+            String kSaat = input.nextLine().trim();
             System.out.print("Varis Saati (SS:DD): ");
-            String vSaat = input.nextLine();
+            String vSaat = input.nextLine().trim();
 
             UcusNode yeni = new UcusNode(kod, ucakId, havayolu, kalkis, varis, tarih, kSaat, vSaat);
-            ucusListesi.ucusEkle(yeni);
-            ucusHashTablosu.ekle(yeni);
-            System.out.println("Ucus basariyla eklendi ve kaydedildi.");
+            if (ucusListesi.ucusEkle(yeni)) {
+                ucusHashTablosu.ekle(yeni);
+                System.out.println("Ucus basariyla eklendi ve kaydedildi.");
+            } else {
+                System.out.println("Hata: Ucus eklenemedi (ayni ucus kodu mevcut, bos alan veya ';' karakteri var).");
+            }
 
         } else if (altSecim == 2) {
             System.out.print("Silinecek Ucus Kodu: ");
-            String silKod = input.nextLine();
+            String silKod = input.nextLine().trim();
             if (ucusListesi.ucusSil(silKod)) {
                 ucusHashTablosu.sil(silKod);
                 System.out.println("Ucus silindi.");
@@ -119,16 +130,22 @@ public class Main {
 
         } else if (altSecim == 3) {
             System.out.print("Guncellenecek Ucus Kodu: ");
-            String gunKod = input.nextLine();
+            String gunKod = input.nextLine().trim();
             System.out.println("Yeni Durum: 1-ZAMANINDA, 2-GECIKMELI, 3-IPTAL, 4-HAVADA, 5-INDI");
-            int dSecim = input.nextInt();
-            input.nextLine();
+            System.out.print("Secim: ");
+            int dSecim = sayiOku();
 
-            FlightStatus yeniDurum = FlightStatus.ZAMANINDA;
-            if (dSecim == 2) yeniDurum = FlightStatus.GECIKMELI;
-            else if (dSecim == 3) yeniDurum = FlightStatus.IPTAL;
-            else if (dSecim == 4) yeniDurum = FlightStatus.HAVADA;
-            else if (dSecim == 5) yeniDurum = FlightStatus.INDI;
+            FlightStatus yeniDurum;
+            switch (dSecim) {
+                case 1: yeniDurum = FlightStatus.ZAMANINDA; break;
+                case 2: yeniDurum = FlightStatus.GECIKMELI; break;
+                case 3: yeniDurum = FlightStatus.IPTAL; break;
+                case 4: yeniDurum = FlightStatus.HAVADA; break;
+                case 5: yeniDurum = FlightStatus.INDI; break;
+                default:
+                    System.out.println("Hatali durum secimi! Islem iptal edildi.");
+                    return;
+            }
 
             if (ucusListesi.durumGuncelle(gunKod, yeniDurum)) {
                 System.out.println("Ucus durumu guncellendi.");
@@ -138,16 +155,16 @@ public class Main {
 
         } else if (altSecim == 4) {
             System.out.print("Ertelenecek Ucus Kodu: ");
-            String erteleKod = input.nextLine();
+            String erteleKod = input.nextLine().trim();
             System.out.print("Yeni Kalkis Saati: ");
-            String yKalkis = input.nextLine();
+            String yKalkis = input.nextLine().trim();
             System.out.print("Yeni Varis Saati: ");
-            String yVaris = input.nextLine();
+            String yVaris = input.nextLine().trim();
 
             if (ucusListesi.saatErtele(erteleKod, yKalkis, yVaris)) {
                 System.out.println("Ucus saati ertelendi ve durum GECIKMELI yapildi.");
             } else {
-                System.out.println("Ucus bulunamadi.");
+                System.out.println("Ucus bulunamadi veya gecersiz saat girildi.");
             }
 
         } else if (altSecim == 5) {
@@ -155,7 +172,6 @@ public class Main {
         }
     }
 
-    // secenekleri numarali listeler, secilen degeri dondurur; 0 secilirse kullanici yeni deger yazar
     public static String listedenSec(String baslik, String[] secenekler) {
         System.out.println(baslik + ":");
         for (int i = 0; i < secenekler.length; i++) {
@@ -163,8 +179,7 @@ public class Main {
         }
         System.out.println("0) Listede yok, yeni ekle");
         System.out.print("Secim: ");
-        int secim = input.nextInt();
-        input.nextLine();
+        int secim = sayiOku();
 
         if (secim >= 1 && secim <= secenekler.length) {
             return secenekler[secim - 1];
@@ -185,7 +200,7 @@ public class Main {
         System.out.println("7. Tanimlar (Havayolu / Sehir / Ucak ID)");
         System.out.println("0. Geri Don");
         System.out.print("Secim: ");
-        int altSecim = input.nextInt();
+        int altSecim = sayiOku();
 
         switch (altSecim) {
             case 1:
@@ -218,7 +233,7 @@ public class Main {
     public static void pistSil() {
         kule.pistleriGoster();
         System.out.print("Silinecek pist no: ");
-        int pistNo = input.nextInt();
+        int pistNo = sayiOku();
 
         if (kule.pistSil(pistNo)) {
             System.out.println("Pist silindi. Toplam pist: " + kule.pistSayisi());
@@ -227,9 +242,7 @@ public class Main {
         }
     }
 
-    // kuyrugun basindaki ucaga ilk musait pisti verir
     public static void siradakineIzinVer() {
-        // izin verilince ucak kuyruktan cikar, bilgisini once al
         KuyrukNode siradaki = pistKuyrugu.siradakiUcus();
         int pistNo = kule.siradakineIzinVer(pistKuyrugu);
 
@@ -242,7 +255,6 @@ public class Main {
                 + " verildi (" + siradaki.islemTipi + ").");
     }
 
-    // calisirken yeni havayolu, sehir ve ucak ID tanimlanan menu
     public static void tanimMenu() {
         System.out.println("\n-- Tanimlar --");
         System.out.println("1. Havayolu Ekle");
@@ -251,8 +263,7 @@ public class Main {
         System.out.println("4. Tum Tanimlari Listele");
         System.out.println("0. Geri Don");
         System.out.print("Secim: ");
-        int secim = input.nextInt();
-        input.nextLine();
+        int secim = sayiOku();
 
         if (secim == 4) {
             kule.havayollariniGoster();
@@ -266,7 +277,7 @@ public class Main {
         }
 
         System.out.print("Yeni deger: ");
-        String deger = input.nextLine();
+        String deger = input.nextLine().trim();
 
         boolean eklendi;
         if (secim == 1) {
@@ -292,15 +303,13 @@ public class Main {
         System.out.println("4. Bekleyen Tum Ucuslari Listele");
         System.out.println("0. Geri Don");
         System.out.print("Secim: ");
-        int secim = input.nextInt();
-        input.nextLine();
+        int secim = sayiOku();
 
         if (secim == 1) {
             System.out.print("Ucus Kodu: ");
-            String ucusKodu = input.nextLine();
+            String ucusKodu = input.nextLine().trim();
             System.out.print("Islem Tipi (1-KALKIS, 2-INIS): ");
-            int tipSecim = input.nextInt();
-            input.nextLine();
+            int tipSecim = sayiOku();
 
             String islemTipi = (tipSecim == 2) ? "INIS" : "KALKIS";
             pistKuyrugu.sirayaEkle(ucusKodu, islemTipi);
@@ -327,22 +336,21 @@ public class Main {
         }
     }
 
-    // kule gorevlisinden pist no ve yeni durumu alip pisti gunceller
     public static void pistDurumuDegistir() {
         kule.pistleriGoster();
         System.out.print("Pist no: ");
-        int pistNo = input.nextInt();
+        int pistNo = sayiOku();
 
         System.out.println("1 - Musait | 2 - Dolu | 3 - Bakimda");
         System.out.print("Yeni durum: ");
-        int durumSecim = input.nextInt();
+        int durumSecim = sayiOku();
 
         boolean basarili;
         if (durumSecim == 1) {
             basarili = kule.pistDurumuDegistir(pistNo, true, "YOK");
         } else if (durumSecim == 2) {
             System.out.print("Pistteki ucus kodu: ");
-            String ucusKodu = input.next();
+            String ucusKodu = input.nextLine().trim();
             basarili = kule.pistDurumuDegistir(pistNo, false, ucusKodu);
         } else if (durumSecim == 3) {
             basarili = kule.pistiBakimaAl(pistNo);
@@ -367,8 +375,7 @@ public class Main {
         System.out.println("5. Ucustaki Toplam Yolcu Sayisi");
         System.out.println("0. Geri Don");
         System.out.print("Secim: ");
-        int altSecim = input.nextInt();
-        input.nextLine();
+        int altSecim = sayiOku();
 
         if (altSecim == 0) {
             return;
@@ -380,7 +387,7 @@ public class Main {
         }
 
         System.out.print("Islem yapilacak Ucus Kodu: ");
-        String ucusKodu = input.nextLine();
+        String ucusKodu = input.nextLine().trim();
         UcusNode ucus = ucusListesi.ucusBul(ucusKodu);
 
         if (ucus == null) {
@@ -390,13 +397,18 @@ public class Main {
 
         if (altSecim == 1) {
             System.out.print("Yolcu TC/Pasaport No: ");
-            String tc = input.nextLine();
+            String tc = input.nextLine().trim();
             System.out.print("Ad Soyad: ");
-            String ad = input.nextLine();
+            String ad = input.nextLine().trim();
             System.out.print("Bilet No: ");
-            String bilet = input.nextLine();
+            String bilet = input.nextLine().trim();
             System.out.print("Koltuk No: ");
-            String koltuk = input.nextLine();
+            String koltuk = input.nextLine().trim();
+
+            if (tc.contains(";") || ad.contains(";") || bilet.contains(";") || koltuk.contains(";")) {
+                System.out.println("Hata: Alanlarda ';' karakteri kullanilamaz!");
+                return;
+            }
 
             if (ucus.yolcular.yolcuEkle(tc, ad, bilet, koltuk, ucusKodu)) {
                 System.out.println("Yolcu kaydi olusturuldu.");
@@ -406,7 +418,7 @@ public class Main {
 
         } else if (altSecim == 2) {
             System.out.print("Silinecek Yolcunun TC veya Bilet No: ");
-            String aranan = input.nextLine();
+            String aranan = input.nextLine().trim();
             if (ucus.yolcular.yolcuSil(aranan)) {
                 System.out.println("Yolcu kaydi silindi.");
             } else {
@@ -415,7 +427,7 @@ public class Main {
 
         } else if (altSecim == 3) {
             System.out.print("Aranacak TC veya Bilet No: ");
-            String aranan = input.nextLine();
+            String aranan = input.nextLine().trim();
             YolcuNode bulunan = ucus.yolcular.yolcuAra(aranan);
             if (bulunan != null) {
                 System.out.println("Yolcu Bulundu: " + bulunan.adSoyad
@@ -440,13 +452,12 @@ public class Main {
         System.out.println("3. Kalkis Saatine Gore Sirala (BST)");
         System.out.println("0. Geri Don");
         System.out.print("Secim: ");
-        int altSecim = input.nextInt();
-        input.nextLine();
+        int altSecim = sayiOku();
 
         switch (altSecim) {
             case 1:
                 System.out.print("Aranacak Ucus Kodu: ");
-                String kod = input.nextLine();
+                String kod = input.nextLine().trim();
                 UcusNode bulunan = ucusHashTablosu.ara(kod);
                 if (bulunan != null) {
                     System.out.println("\nUcus Bulundu (Hash Table):");
@@ -462,9 +473,9 @@ public class Main {
                 break;
             case 2:
                 System.out.print("Kalkis Yeri: ");
-                String kalkis = input.nextLine();
+                String kalkis = input.nextLine().trim();
                 System.out.print("Varis Yeri: ");
-                String varis = input.nextLine();
+                String varis = input.nextLine().trim();
                 ucusListesi.rotayaGoreAra(kalkis, varis);
                 break;
             case 3:

@@ -61,4 +61,8 @@ private void inorder(AgacNode dugum) {
 
     inorder(dugum.sag);
 }
+
+public AgacNode getKok() {
+        return kok;
+    }
 }

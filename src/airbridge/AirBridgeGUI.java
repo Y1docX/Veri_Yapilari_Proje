@@ -21,6 +21,7 @@ public class AirBridgeGUI extends JFrame {
         ucusListesi = new UcusBagliListe();
         ucusListesi.dosyadanUcuslariYukle();
         kule = new PistVeDiziler(4);
+        
         kule.dosyadanYukle(PistVeDiziler.TANIM_DOSYASI);
         pistKuyrugu = new PistKuyrugu();
 

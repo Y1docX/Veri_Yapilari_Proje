@@ -1,4 +1,3 @@
-
 package airbridge.datastructures;
 
 import airbridge.DosyaYoneticisi;
@@ -16,232 +15,219 @@ public class UcusBagliListe {
         head = null;
     }
 
-    public void ucusEkle(UcusNode yeniUcus) {
-
-    if (head == null) {
-        head = yeniUcus;
-    } else {
-        UcusNode gecici = head;
-
-        while (gecici.next != null) {
-            gecici = gecici.next;
+    private boolean noktaliVirgulVarMi(UcusNode u) {
+        String[] alanlar = {
+            u.ucusKodu, u.ucakId, u.havayolu, u.kalkisYeri,
+            u.varisYeri, u.tarih, u.kalkisSaati, u.varisSaati
+        };
+        for (String alan : alanlar) {
+            if (alan == null || alan.trim().isEmpty() || alan.contains(";")) {
+                return true;
+            }
         }
-
-        gecici.next = yeniUcus;
+        return false;
     }
 
-    String satir = yeniUcus.ucusKodu + ";" +
-                   yeniUcus.ucakId + ";" +
-                   yeniUcus.havayolu + ";" +
-                   yeniUcus.kalkisYeri + ";" +
-                   yeniUcus.varisYeri + ";" +
-                   yeniUcus.tarih + ";" +
-                   yeniUcus.kalkisSaati + ";" +
-                   yeniUcus.varisSaati + ";" +
-                   yeniUcus.durum.name();
+    public boolean ucusEkle(UcusNode yeniUcus) {
+        if (yeniUcus == null || noktaliVirgulVarMi(yeniUcus)) {
+            return false;
+        }
+        // Y2: Ayni ucus kodu zaten varsa ekleme
+        if (ucusBul(yeniUcus.ucusKodu) != null) {
+            return false;
+        }
 
-    DosyaYoneticisi.dosyayaSatirYaz("ucuslar.abg", satir);
-}
+        if (head == null) {
+            head = yeniUcus;
+        } else {
+            UcusNode gecici = head;
+            while (gecici.next != null) {
+                gecici = gecici.next;
+            }
+            gecici.next = yeniUcus;
+        }
+
+        DosyaYoneticisi.dosyayaSatirYaz("ucuslar.abg", dosyaFormatinaCevir(yeniUcus));
+        return true;
+    }
 
     public void ucuslariListele() {
-
         if (head == null) {
             System.out.println("Henuz ucus eklenmedi.");
             return;
         }
 
         UcusNode gecici = head;
-
         while (gecici != null) {
-            System.out.println("Ucus Kodu: " + gecici.ucusKodu);
-            System.out.println("Durum: " + gecici.durum.getLabel());
+            System.out.println("Ucus Kodu: " + gecici.ucusKodu
+                    + " | " + gecici.kalkisYeri + " -> " + gecici.varisYeri
+                    + " | Saat: " + gecici.kalkisSaati
+                    + " | Durum: " + gecici.durum.getLabel());
             System.out.println("--------------------");
-
             gecici = gecici.next;
         }
     }
 
-    
-public boolean ucusSil(String ucusKodu) {
+    public boolean ucusSil(String ucusKodu) {
+        if (head == null) {
+            return false;
+        }
 
-    if (head == null) {
-        return false;
-    }
-
-    if (head.ucusKodu.equals(ucusKodu)) {
-        head = head.next;
-        ucuslariKaydet();
-        DosyaYoneticisi.ucusunYolculariniDosyadanSil(ucusKodu);
-        return true;
-    }
-
-    UcusNode gecici = head;
-
-    while (gecici.next != null) {
-
-        if (gecici.next.ucusKodu.equals(ucusKodu)) {
-            gecici.next = gecici.next.next;
+        if (head.ucusKodu.equals(ucusKodu)) {
+            head = head.next;
             ucuslariKaydet();
             DosyaYoneticisi.ucusunYolculariniDosyadanSil(ucusKodu);
             return true;
         }
 
-        gecici = gecici.next;
-    }
-
-    return false;
-}
-
-public boolean durumGuncelle(String ucusKodu, FlightStatus yeniDurum) {
-
-    UcusNode gecici = head;
-
-    while (gecici != null) {
-
-        if (gecici.ucusKodu.equals(ucusKodu)) {
-            gecici.durum = yeniDurum;
-            ucuslariKaydet();
-            return true;
+        UcusNode gecici = head;
+        while (gecici.next != null) {
+            if (gecici.next.ucusKodu.equals(ucusKodu)) {
+                gecici.next = gecici.next.next;
+                ucuslariKaydet();
+                DosyaYoneticisi.ucusunYolculariniDosyadanSil(ucusKodu);
+                return true;
+            }
+            gecici = gecici.next;
         }
 
-        gecici = gecici.next;
-    }
-
-    return false;
-}
-public void ucuslariKaydet() {
-    String tumVeriler = "";
-    UcusNode gecici = head;
-
-    while (gecici != null) {
-        tumVeriler += dosyaFormatinaCevir(gecici) + "\n";
-        gecici = gecici.next;
-    }
-
-    DosyaYoneticisi.ucuslariDosyayaKaydet(tumVeriler);
-}
-public void dosyadanUcuslariYukle() {
-
-
-    head = null;
-
-    try (BufferedReader br = new BufferedReader(new FileReader("ucuslar.abg"))) {
-
-        String satir;
-
-        while ((satir = br.readLine()) != null) {
-
-            if (satir.trim().isEmpty()) {
-                continue;
-            }
-
-            String[] veriler = satir.split(";");
-
-            if (veriler.length != 9) {
-                continue;
-            }
-
-            UcusNode yeniUcus = new UcusNode(
-                veriler[0],
-                veriler[1],
-                veriler[2],
-                veriler[3],
-                veriler[4],
-                veriler[5],
-                veriler[6],
-                veriler[7]
-            );
-
-            yeniUcus.durum = FlightStatus.valueOf(veriler[8]);
-
-            if (head == null) {
-                head = yeniUcus;
-            } else {
-                UcusNode gecici = head;
-
-                while (gecici.next != null) {
-                    gecici = gecici.next;
-                }
-
-                gecici.next = yeniUcus;
-            }
-        }
-
-    } catch (IOException e) {
-        System.out.println("Dosya okuma hatasi: " + e.getMessage());
-    }
-
-    // ucuslar yuklendikten sonra kayitli yolculari ilgili ucuslara bagla
-    DosyaYoneticisi.dosyadanYolculariYukle(this);
-}
- public UcusNode ucusBul(String ucusKodu) {
-
-    UcusNode gecici = head;
-
-    while (gecici != null) {
-
-        if (gecici.ucusKodu.equals(ucusKodu)) {
-            return gecici;
-        }
-
-        gecici = gecici.next;
-    }
-
-    return null;
-}
-public boolean saatErtele(String ucusKodu, String yeniKalkis, String yeniVaris) {
-
-    UcusNode ucus = ucusBul(ucusKodu);
-
-    if (ucus == null) {
         return false;
     }
 
-    ucus.kalkisSaati = yeniKalkis;
-    ucus.varisSaati = yeniVaris;
-    ucus.durum = FlightStatus.GECIKMELI;
-    
-    ucuslariKaydet();
+    public boolean durumGuncelle(String ucusKodu, FlightStatus yeniDurum) {
+        UcusNode gecici = head;
+        while (gecici != null) {
+            if (gecici.ucusKodu.equals(ucusKodu)) {
+                gecici.durum = yeniDurum;
+                ucuslariKaydet();
+                return true;
+            }
+            gecici = gecici.next;
+        }
+        return false;
+    }
 
-    return true;
-}
-private String dosyaFormatinaCevir(UcusNode ucus) {
-    return ucus.ucusKodu + ";" +
-           ucus.ucakId + ";" +
-           ucus.havayolu + ";" +
-           ucus.kalkisYeri + ";" +
-           ucus.varisYeri + ";" +
-           ucus.tarih + ";" +
-           ucus.kalkisSaati + ";" +
-           ucus.varisSaati + ";" +
-           ucus.durum.name();
-}
-public void rotayaGoreAra(String kalkis, String varis) {
+    public void ucuslariKaydet() {
+        StringBuilder tumVeriler = new StringBuilder();
+        UcusNode gecici = head;
+        while (gecici != null) {
+            tumVeriler.append(dosyaFormatinaCevir(gecici)).append("\n");
+            gecici = gecici.next;
+        }
+        DosyaYoneticisi.ucuslariDosyayaKaydet(tumVeriler.toString());
+    }
 
-    UcusNode gecici = head;
-    boolean bulundu = false;
+    public void dosyadanUcuslariYukle() {
+        head = null;
 
-    while (gecici != null) {
+        try (BufferedReader br = new BufferedReader(new FileReader("ucuslar.abg"))) {
+            String satir;
+            while ((satir = br.readLine()) != null) {
+                if (satir.trim().isEmpty()) {
+                    continue;
+                }
 
-        if (gecici.kalkisYeri.equals(kalkis) &&
-            gecici.varisYeri.equals(varis)) {
+                String[] veriler = satir.split(";");
+                if (veriler.length != 9) {
+                    continue;
+                }
 
-            System.out.println(gecici.ucusKodu + " - "
-                    + gecici.kalkisYeri + " - "
-                    + gecici.varisYeri + " - "
-                    + gecici.kalkisSaati);
+                // Y4: Bozuk durum degeri varsa program cokmesin, satiri atla
+                FlightStatus durum;
+                try {
+                    durum = FlightStatus.valueOf(veriler[8].trim());
+                } catch (IllegalArgumentException e) {
+                    continue;
+                }
 
-            bulundu = true;
+                if (ucusBul(veriler[0]) != null) {
+                    continue;
+                }
+
+                UcusNode yeniUcus = new UcusNode(
+                    veriler[0], veriler[1], veriler[2], veriler[3],
+                    veriler[4], veriler[5], veriler[6], veriler[7]
+                );
+                yeniUcus.durum = durum;
+
+                if (head == null) {
+                    head = yeniUcus;
+                } else {
+                    UcusNode gecici = head;
+                    while (gecici.next != null) {
+                        gecici = gecici.next;
+                    }
+                    gecici.next = yeniUcus;
+                }
+            }
+        } catch (IOException e) {
+            System.out.println("Dosya okuma hatasi: " + e.getMessage());
         }
 
-        gecici = gecici.next;
+        DosyaYoneticisi.dosyadanYolculariYukle(this);
     }
 
-    if (bulundu == false) {
-        System.out.println("Bu rotaya ait ucus bulunamadi.");
+    public UcusNode ucusBul(String ucusKodu) {
+        UcusNode gecici = head;
+        while (gecici != null) {
+            if (gecici.ucusKodu.equals(ucusKodu)) {
+                return gecici;
+            }
+            gecici = gecici.next;
+        }
+        return null;
     }
-}
-public UcusNode getHead() {
+
+    public boolean saatErtele(String ucusKodu, String yeniKalkis, String yeniVaris) {
+        if (yeniKalkis == null || yeniVaris == null || yeniKalkis.contains(";") || yeniVaris.contains(";")) {
+            return false;
+        }
+        UcusNode ucus = ucusBul(ucusKodu);
+        if (ucus == null) {
+            return false;
+        }
+
+        ucus.kalkisSaati = yeniKalkis;
+        ucus.varisSaati = yeniVaris;
+        ucus.durum = FlightStatus.GECIKMELI;
+        ucuslariKaydet();
+        return true;
+    }
+
+    private String dosyaFormatinaCevir(UcusNode ucus) {
+        return ucus.ucusKodu + ";" +
+               ucus.ucakId + ";" +
+               ucus.havayolu + ";" +
+               ucus.kalkisYeri + ";" +
+               ucus.varisYeri + ";" +
+               ucus.tarih + ";" +
+               ucus.kalkisSaati + ";" +
+               ucus.varisSaati + ";" +
+               ucus.durum.name();
+    }
+
+    public void rotayaGoreAra(String kalkis, String varis) {
+        UcusNode gecici = head;
+        boolean bulundu = false;
+
+        while (gecici != null) {
+            if (gecici.kalkisYeri.toLowerCase().contains(kalkis.toLowerCase()) &&
+                gecici.varisYeri.toLowerCase().contains(varis.toLowerCase())) {
+                System.out.println(gecici.ucusKodu + " - "
+                        + gecici.kalkisYeri + " -> "
+                        + gecici.varisYeri + " - "
+                        + gecici.kalkisSaati);
+                bulundu = true;
+            }
+            gecici = gecici.next;
+        }
+
+        if (!bulundu) {
+            System.out.println("Bu rotaya ait ucus bulunamadi.");
+        }
+    }
+
+    public UcusNode getHead() {
         return head;
     }
 }

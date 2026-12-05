@@ -17,4 +17,9 @@ public class YolcuNode {
         this.ucusKodu = ucusKodu;
         this.next = null; // yeni dugum olusturuldugunda henuz kimseye baglanmadi
     }
+
+    // Aranan deger bu yolcunun TC/pasaport no'su veya bilet no'su mu
+    public boolean kimligiEslesir(String aranan) {
+        return tcNo.equals(aranan) || biletNo.equals(aranan);
+    }
 }

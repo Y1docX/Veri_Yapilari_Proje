@@ -9,6 +9,12 @@ import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public class DosyaYoneticisi {
 
@@ -78,40 +84,53 @@ public class DosyaYoneticisi {
         dosyayiYenidenYaz(UCUS_DOSYASI, tumVeriler);
     }
 
+    // yolcular.abg her zaman UTF-8 okunup yazilir (ExcelAktarici da UTF-8 okuyor),
+    // boylece Turkce isimler isletim sisteminden bagimsiz olarak bozulmaz
+    private static Path yolcuDosyasi = Path.of(YOLCU_DOSYASI);
+
+    // Testlerin gercek yolcular.abg yerine gecici bir dosya kullanabilmesi icin
+    static void yolcuDosyasiniDegistir(Path yeniYol) {
+        yolcuDosyasi = yeniYol;
+    }
+
     // Yolcuyu yolcular.abg formatina cevirir: tc;adSoyad;biletNo;koltukNo;ucusKodu
     private static String yolcuSatiri(YolcuNode yolcu) {
-        return yolcu.tcNo + ";" +
-               yolcu.adSoyad + ";" +
-               yolcu.biletNo + ";" +
-               yolcu.koltukNo + ";" +
-               yolcu.ucusKodu;
+        return String.join(";", yolcu.tcNo, yolcu.adSoyad, yolcu.biletNo, yolcu.koltukNo, yolcu.ucusKodu);
+    }
+
+    // Dosyadaki satirlari UTF-8 olarak okur, dosya yoksa bos akis doner.
+    // Tum dosya once okunur; boylece dosya acik kalmaz ve okuma bitmeden yazma yapilmaz.
+    private static Stream<String> yolcuSatirlariniOku() throws IOException {
+        if (Files.notExists(yolcuDosyasi)) {
+            return Stream.empty();
+        }
+        return new String(Files.readAllBytes(yolcuDosyasi), StandardCharsets.UTF_8).lines();
     }
 
     // Yeni kaydedilen yolcuyu yolcular.abg dosyasinin sonuna ekler
     public static void yolcuyuDosyayaEkle(YolcuNode yolcu) {
-        dosyayaSatirYaz(YOLCU_DOSYASI, yolcuSatiri(yolcu));
+        try {
+            Files.writeString(yolcuDosyasi, yolcuSatiri(yolcu) + "\n", StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (IOException e) {
+            System.out.println("Yolcu dosyasina yazarken hata olustu: " + e.getMessage());
+        }
     }
 
     // yolcular.abg'deki her yolcuyu ucus koduna gore ilgili ucusun yolcu listesine yukler
     public static void dosyadanYolculariYukle(UcusBagliListe ucusListesi) {
         try {
-            BufferedReader br = new BufferedReader(new FileReader(YOLCU_DOSYASI));
-            String satir = br.readLine();
-            while (satir != null) {
-                String[] veriler = satir.split(";");
+            yolcuSatirlariniOku()
+                    .map(satir -> satir.split(";", -1))
+                    .filter(veriler -> veriler.length == 5) // bos veya bozuk satirlari atla
+                    .forEach(veriler -> {
+                        UcusNode ucus = ucusListesi.ucusBul(veriler[4]);
 
-                // bos veya bozuk satirlari atla
-                if (!satir.trim().isEmpty() && veriler.length == 5) {
-                    UcusNode ucus = ucusListesi.ucusBul(veriler[4]);
-
-                    // ucusu silinmis yolcular yuklenmez
-                    if (ucus != null) {
-                        ucus.yolcular.dosyadanYolcuEkle(veriler[0], veriler[1], veriler[2], veriler[3], veriler[4]);
-                    }
-                }
-                satir = br.readLine();
-            }
-            br.close();
+                        // ucusu silinmis yolcular yuklenmez
+                        if (ucus != null) {
+                            ucus.yolcular.dosyadanYolcuEkle(veriler[0], veriler[1], veriler[2], veriler[3], veriler[4]);
+                        }
+                    });
         } catch (IOException e) {
             System.out.println("Yolcu dosyasi okuma hatasi: " + e.getMessage());
         }
@@ -130,30 +149,24 @@ public class DosyaYoneticisi {
 
     // koltukNo null ise o ucusa ait tum yolcu satirlari silinir
     private static void yolcuSatirlariniTemizle(String ucusKodu, String koltukNo) {
-        String kalanSatirlar = "";
-
         try {
-            BufferedReader br = new BufferedReader(new FileReader(YOLCU_DOSYASI));
-            String satir = br.readLine();
-            while (satir != null) {
-                if (!satir.trim().isEmpty()) {
-                    String[] veriler = satir.split(";");
-                    boolean silinecek = veriler.length == 5
-                            && veriler[4].equals(ucusKodu)
-                            && (koltukNo == null || veriler[3].equalsIgnoreCase(koltukNo));
+            String kalanSatirlar = yolcuSatirlariniOku()
+                    .filter(satir -> !satir.isBlank())
+                    .filter(satir -> !silinecekSatirMi(satir, ucusKodu, koltukNo))
+                    .map(satir -> satir + "\n")
+                    .collect(Collectors.joining());
 
-                    if (!silinecek) {
-                        kalanSatirlar += satir + "\n";
-                    }
-                }
-                satir = br.readLine();
-            }
-            br.close();
+            Files.writeString(yolcuDosyasi, kalanSatirlar, StandardCharsets.UTF_8);
         } catch (IOException e) {
-            System.out.println("Yolcu dosyasi okuma hatasi: " + e.getMessage());
-            return; // okunamadiysa dosyayi bosaltmamak icin yazma yapma
+            // okuma basarisizsa yazmaya hic gelinmez, dosya bosaltilmamis olur
+            System.out.println("Yolcu dosyasi guncelleme hatasi: " + e.getMessage());
         }
+    }
 
-        dosyayiYenidenYaz(YOLCU_DOSYASI, kalanSatirlar);
+    private static boolean silinecekSatirMi(String satir, String ucusKodu, String koltukNo) {
+        String[] veriler = satir.split(";", -1);
+        return veriler.length == 5
+                && veriler[4].equals(ucusKodu)
+                && (koltukNo == null || veriler[3].equalsIgnoreCase(koltukNo));
     }
 }

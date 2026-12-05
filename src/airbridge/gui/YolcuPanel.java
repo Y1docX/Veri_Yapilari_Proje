@@ -1,18 +1,22 @@
 package airbridge.gui;
 
 import airbridge.datastructures.UcusBagliListe;
+import airbridge.datastructures.YolcuBagliListe.EklemeSonucu;
 import airbridge.model.UcusNode;
 import airbridge.model.YolcuNode;
 import java.awt.*;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.util.Objects;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 
 public class YolcuPanel extends JPanel {
     private UcusBagliListe ucusListesi;
 
-    private JComboBox<String> ucusSecim;
+    private JComboBox<UcusNode> ucusSecim;
     private JLabel yolcuSayisiLabel;
 
     private JTextField tcField;
@@ -53,8 +57,19 @@ public class YolcuPanel extends JPanel {
         ustPanel.add(baslik, BorderLayout.NORTH);
 
         JPanel secimPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+
+        // Secim kutusu ucus dugumlerini dogrudan tutar, ekranda okunur bir etiket gosterir
         ucusSecim = new JComboBox<>();
-        ucusSecim.setPrototypeDisplayValue("TK0000  |  ISTANBUL > ANKARA  |  00:00");
+        ucusSecim.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> liste, Object deger, int indeks,
+                                                          boolean secili, boolean odakta) {
+                Object etiket = (deger instanceof UcusNode) ? ucusEtiketi((UcusNode) deger) : deger;
+                return super.getListCellRendererComponent(liste, etiket, indeks, secili, odakta);
+            }
+        });
+        ucusSecim.setPrototypeDisplayValue(
+                new UcusNode("TK0000", "", "", "IST - Istanbul", "ESB - Ankara", "", "00:00", ""));
         ucusSecim.addActionListener(e -> tabloyuYenile());
         yolcuSayisiLabel = new JLabel();
 
@@ -76,6 +91,10 @@ public class YolcuPanel extends JPanel {
         ustPanel.add(aramaPanel, BorderLayout.EAST);
 
         return ustPanel;
+    }
+
+    private static String ucusEtiketi(UcusNode ucus) {
+        return ucus.ucusKodu + "  |  " + ucus.kalkisYeri + " > " + ucus.varisYeri + "  |  " + ucus.kalkisSaati;
     }
 
     // Secili ucusun yolcularini gosteren tablo ve altindaki islem butonlari
@@ -154,44 +173,22 @@ public class YolcuPanel extends JPanel {
 
     // Ucus bagli listesini gezip secim kutusunu doldurur, onceki secimi korur
     public void ucuslariYenile() {
-        String oncekiKod = seciliUcusKodu();
+        UcusNode oncekiUcus = seciliUcus();
 
         ucusSecim.removeAllItems();
-        UcusNode gecici = ucusListesi.getHead();
-        while (gecici != null) {
-            ucusSecim.addItem(gecici.ucusKodu + "  |  " + gecici.kalkisYeri + " > "
-                    + gecici.varisYeri + "  |  " + gecici.kalkisSaati);
-            gecici = gecici.next;
-        }
+        Stream.iterate(ucusListesi.getHead(), Objects::nonNull, ucus -> ucus.next)
+                .forEach(ucusSecim::addItem);
 
-        // onceki secili ucus hala varsa tekrar onu sec
-        if (oncekiKod != null) {
-            for (int i = 0; i < ucusSecim.getItemCount(); i++) {
-                if (ucusSecim.getItemAt(i).startsWith(oncekiKod + "  |")) {
-                    ucusSecim.setSelectedIndex(i);
-                    break;
-                }
-            }
+        // onceki secili ucus hala listedeyse tekrar onu sec (listede yoksa secim degismez)
+        if (oncekiUcus != null) {
+            ucusSecim.setSelectedItem(oncekiUcus);
         }
 
         tabloyuYenile();
     }
 
-    // Secim kutusundaki yazidan sadece ucus kodunu alir
-    private String seciliUcusKodu() {
-        Object secili = ucusSecim.getSelectedItem();
-        if (secili == null) {
-            return null;
-        }
-        return secili.toString().split("  \\|")[0];
-    }
-
     private UcusNode seciliUcus() {
-        String kod = seciliUcusKodu();
-        if (kod == null) {
-            return null;
-        }
-        return ucusListesi.ucusBul(kod);
+        return ucusSecim.getItemAt(ucusSecim.getSelectedIndex());
     }
 
     // Secili ucusun yolcu bagli listesini gezip tabloyu bastan doldurur
@@ -204,17 +201,16 @@ public class YolcuPanel extends JPanel {
             return;
         }
 
-        YolcuNode gecici = ucus.yolcular.getHead();
-        while (gecici != null) {
+        for (YolcuNode yolcu : ucus.yolcular) {
             tabloModeli.addRow(new Object[]{
-                gecici.tcNo, gecici.adSoyad, gecici.biletNo, gecici.koltukNo, gecici.ucusKodu
+                yolcu.tcNo, yolcu.adSoyad, yolcu.biletNo, yolcu.koltukNo, yolcu.ucusKodu
             });
-            gecici = gecici.next;
         }
 
         yolcuSayisiLabel.setText("Toplam yolcu: " + ucus.yolcular.yolcuSayisi());
     }
 
+    // Dogrulamayi yolcu listesi yapar, panel sadece sonucu kullaniciya gosterir
     private void yolcuEkle() {
         UcusNode ucus = seciliUcus();
         if (ucus == null) {
@@ -222,32 +218,15 @@ public class YolcuPanel extends JPanel {
             return;
         }
 
-        String tc = tcField.getText().trim();
-        String adSoyad = adSoyadField.getText().trim();
-        String bilet = biletField.getText().trim();
-        String koltuk = koltukField.getText().trim().toUpperCase();
+        EklemeSonucu sonuc = ucus.yolcular.yolcuEkleDetayli(tcField.getText(), adSoyadField.getText(),
+                biletField.getText(), koltukField.getText(), ucus.ucusKodu);
 
-        if (tc.isEmpty() || adSoyad.isEmpty() || bilet.isEmpty() || koltuk.isEmpty()) {
-            uyariGoster("Lutfen tum alanlari doldurun.");
+        if (sonuc != EklemeSonucu.BASARILI) {
+            uyariGoster(sonuc.getMesaj());
             return;
         }
 
-        // ';' dosyada alan ayiraci oldugu icin kayit bozulmasin
-        if ((tc + adSoyad + bilet + koltuk).contains(";")) {
-            uyariGoster("Alanlarda ';' karakteri kullanilamaz.");
-            return;
-        }
-
-        if (ucus.yolcular.yolcuAra(tc) != null || ucus.yolcular.yolcuAra(bilet) != null) {
-            uyariGoster("Bu TC/Pasaport veya bilet no ile bu ucusta zaten bir yolcu var.");
-            return;
-        }
-
-        if (!ucus.yolcular.yolcuEkle(tc, adSoyad, bilet, koltuk, ucus.ucusKodu)) {
-            uyariGoster(koltuk + " numarali koltuk bu ucusta zaten dolu!");
-            return;
-        }
-
+        String bilet = biletField.getText().strip();
         formuTemizle();
         tabloyuYenile();
         satiriSec(bilet);
@@ -286,7 +265,7 @@ public class YolcuPanel extends JPanel {
             return;
         }
 
-        String aranan = aramaField.getText().trim();
+        String aranan = aramaField.getText().strip();
         if (aranan.isEmpty()) {
             uyariGoster("Aranacak TC veya bilet no girin.");
             return;
@@ -316,18 +295,25 @@ public class YolcuPanel extends JPanel {
         String koltuk = tabloModeli.getValueAt(satir, 3).toString();
         String ucusKodu = tabloModeli.getValueAt(satir, 4).toString();
 
-        BiletQR.goster(this, tc, ad, bilet, koltuk, ucusKodu);
+        // QR harici bir servisle uretiliyor; TC/pasaport no tam gonderilmesin (KVKK)
+        BiletQR.goster(this, kimlikMaskele(tc), ad, bilet, koltuk, ucusKodu);
+    }
+
+    // Kimlik numarasinin sadece son 4 hanesini birakir: 12345678901 -> *******8901
+    private static String kimlikMaskele(String kimlik) {
+        int gorunen = Math.min(4, kimlik.length());
+        return "*".repeat(kimlik.length() - gorunen) + kimlik.substring(kimlik.length() - gorunen);
     }
 
     // Bilet no'su verilen yolcunun satirini secip gorunur yapar
     private void satiriSec(String biletNo) {
-        for (int i = 0; i < tabloModeli.getRowCount(); i++) {
-            if (tabloModeli.getValueAt(i, 2).equals(biletNo)) {
-                yolcuTablosu.setRowSelectionInterval(i, i);
-                yolcuTablosu.scrollRectToVisible(yolcuTablosu.getCellRect(i, 0, true));
-                return;
-            }
-        }
+        IntStream.range(0, tabloModeli.getRowCount())
+                .filter(i -> tabloModeli.getValueAt(i, 2).equals(biletNo))
+                .findFirst()
+                .ifPresent(i -> {
+                    yolcuTablosu.setRowSelectionInterval(i, i);
+                    yolcuTablosu.scrollRectToVisible(yolcuTablosu.getCellRect(i, 0, true));
+                });
     }
 
     private void formuTemizle() {

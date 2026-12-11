@@ -2,8 +2,11 @@ package airbridge.fx;
 
 import static airbridge.fx.FxBilesen.*;
 
+import airbridge.KullaniciYoneticisi;
+import airbridge.YolcuKurallari;
 import airbridge.datastructures.UcusBagliListe;
 import airbridge.datastructures.YolcuBagliListe;
+import airbridge.model.Oturum;
 import airbridge.model.UcusNode;
 import airbridge.model.YolcuNode;
 import java.awt.image.BufferedImage;
@@ -24,6 +27,7 @@ import java.util.function.IntConsumer;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.geometry.Pos;
+import javafx.print.PageLayout;
 import javafx.print.PrinterJob;
 import javafx.scene.Cursor;
 import javafx.scene.Parent;
@@ -49,12 +53,17 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Line;
+import javafx.scene.transform.Scale;
 import javafx.scene.transform.Transform;
 import javafx.stage.FileChooser;
 import javax.imageio.ImageIO;
 
 public final class YolcuIslemleriEkrani {
-    private static final int KAPASITE = 72;
+    private static final int KAPASITE = YolcuKurallari.KAPASITE;
+    private static final int ILK_BILET_NO = 48201;
+    // Bu pencere genisliginin altinda iki sutun sigmaz (kenar cubugu + harita + ucus karti)
+    private static final double IKI_SUTUN_ESIK = 1340;
+    private static final double DAR_TABLO_YUKSEKLIK = 420;
 
     private YolcuIslemleriEkrani() {
     }
@@ -63,7 +72,7 @@ public final class YolcuIslemleriEkrani {
             UcusBagliListe ucusListesi,
             String seciliUcusKodu,
             int kuyrukSayisi,
-            String aktifKullanici,
+            Oturum oturum,
             boolean koyuTema,
             IntConsumer sayfaSec,
             Runnable temaDegistir,
@@ -85,7 +94,7 @@ public final class YolcuIslemleriEkrani {
                     lbl("Yolcu ekleyebilmek için önce Uçuş Operasyon ekranından en az bir uçuş oluşturun.", "kucuk-soluk"),
                     ucusEkleGit);
             return kabuk(3, 0, kuyrukSayisi,
-                    aktifKullanici, koyuTema, sayfaSec, temaDegistir, cikisYap,
+                    oturum, koyuTema, sayfaSec, temaDegistir, cikisYap,
                     "Yolcu İşlemleri", "Önce bir uçuş ekleyin", bosKart);
         }
 
@@ -112,7 +121,9 @@ public final class YolcuIslemleriEkrani {
         // --- Ucus Secim & Rota Karti ---
         ComboBox<String> ucusSec = new ComboBox<>();
         ucusSec.getStyleClass().add("combo-buyuk");
-        genislik(ucusSec, 370);
+        // sabit genislik yerine: dar pencerede kuculebilsin ama ucus kodu ve sehirler okunsun
+        ucusSec.setPrefWidth(370);
+        ucusSec.setMinWidth(300);
         Map<String, String> etiketKodMap = new HashMap<>();
         String seciliEtiket = null;
         for (UcusNode u : tumUcuslar) {
@@ -131,9 +142,9 @@ public final class YolcuIslemleriEkrani {
             }
         });
 
-        HBox ust1 = satir(12, ucusSec, esnek(),
-                lbl(seciliUcus.ucakId + " · " + seciliUcus.tarih, "kucuk-soluk"),
-                pill(seciliUcus.durum));
+        Label ucakLbl = lbl(seciliUcus.ucakId + " · " + seciliUcus.tarih, "kucuk-soluk");
+        ucakLbl.setMinWidth(Region.USE_PREF_SIZE);
+        HBox ust1 = satir(12, ucusSec, esnek(), ucakLbl, pill(seciliUcus.durum));
 
         VBox kalkis = new VBox(0,
                 lbl(sehirKodu(seciliUcus.kalkisYeri), "havalimani"),
@@ -142,8 +153,11 @@ public final class YolcuIslemleriEkrani {
                 lbl(sehirKodu(seciliUcus.varisYeri), "havalimani"),
                 lbl(sehirAdi(seciliUcus.varisYeri) + " · " + seciliUcus.varisSaati, "kucuk-soluk"));
         varis.setAlignment(Pos.TOP_RIGHT);
+        // kod ve sehir adi "..." ile kesilmesin
+        kalkis.setMinWidth(Region.USE_PREF_SIZE);
+        varis.setMinWidth(Region.USE_PREF_SIZE);
 
-        Line cizgi = new Line(0, 0, 160, 0);
+        Line cizgi = new Line(0, 0, 120, 0);
         cizgi.getStyleClass().add("rota-yatay");
         cizgi.getStrokeDashArray().addAll(4.0, 5.0);
         Region ucak = Ikon.of(Ikon.UCAK, 20, "ikon-mavi");
@@ -206,13 +220,12 @@ public final class YolcuIslemleriEkrani {
         Label sayacLbl = lbl(tumYolcular.size() + " yolcu gösteriliyor", "kucuk-soluk");
 
         aramaTf.textProperty().addListener((o, a, b) -> {
-            String q = b == null ? "" : b.trim().toLowerCase(Locale.ROOT);
+            String q = b == null ? "" : b.trim();
             if (q.isEmpty()) {
                 tabloVerisi.setAll(tumYolcular);
             } else {
                 List<YolcuNode> filtreli = tumYolcular.stream()
-                        .filter(y -> (y.adSoyad + " " + y.tcNo + " " + y.biletNo + " " + y.koltukNo)
-                                .toLowerCase(Locale.ROOT).contains(q))
+                        .filter(y -> aramayaUyar(y, q))
                         .toList();
                 tabloVerisi.setAll(filtreli);
             }
@@ -233,9 +246,6 @@ public final class YolcuIslemleriEkrani {
         VBox tabloKart = new VBox(tabloUst, tablo, tabloAlt);
         tabloKart.getStyleClass().addAll("kart", "kart-bosluksuz");
         dikeyBuyut(tabloKart);
-
-        VBox solSutun = new VBox(20, ucusKart, tabloKart);
-        buyut(solSutun);
 
         // --- Sag Sutun: Etkilesimli Koltuk Haritasi + Yolcu Ekle Formu ---
         Map<String, YolcuNode> doluKoltukMap = new HashMap<>();
@@ -292,7 +302,8 @@ public final class YolcuIslemleriEkrani {
         tcTf.setPromptText("11 haneli TC veya pasaport");
 
         String onEk = seciliUcus.ucusKodu.length() >= 2 ? seciliUcus.ucusKodu.substring(0, 2) : "AB";
-        TextField biletTf = new TextField(onEk + "-" + (48201 + doluSayisi));
+        // yolcuSayisi'na gore uretmek silmeden sonra mevcut biletle cakisiyordu
+        TextField biletTf = new TextField(bosBiletNoBul(onEk, tumUcuslar));
         biletTf.setPromptText("TK-48201");
 
         Label formHataLbl = lbl("", "alan-hata-yazi");
@@ -303,19 +314,24 @@ public final class YolcuIslemleriEkrani {
         Button kaydetBtn = btn("Yolcuyu Kaydet", Ikon.ONAY, "btn-ana");
         kaydetBtn.setMaxWidth(Double.MAX_VALUE);
         kaydetBtn.setOnAction(e -> {
-            YolcuBagliListe.EklemeSonucu sonuc = seciliUcus.yolcular.yolcuEkleDetayli(
-                    tcTf.getText(),
-                    adTf.getText(),
-                    biletTf.getText(),
-                    koltukTf.getText(),
-                    seciliUcus.ucusKodu);
-            if (sonuc == YolcuBagliListe.EklemeSonucu.BASARILI) {
-                ucusSecildi.accept(seciliUcus.ucusKodu);
-            } else {
-                formHataLbl.setText(sonuc.getMesaj());
-                formHataLbl.setVisible(true);
-                formHataLbl.setManaged(true);
+            // Once Turkce ekran mesajlari; gecerse veri katmani ayni kurallarla son kez denetler
+            String hata = formHatasi(seciliUcus.yolcular.yolcuSayisi(), tcTf.getText(), koltukTf.getText());
+            if (hata == null) {
+                YolcuBagliListe.EklemeSonucu sonuc = seciliUcus.yolcular.yolcuEkleDetayli(
+                        tcTf.getText(),
+                        adTf.getText(),
+                        biletTf.getText(),
+                        koltukTf.getText(),
+                        seciliUcus.ucusKodu);
+                if (sonuc == YolcuBagliListe.EklemeSonucu.BASARILI) {
+                    ucusSecildi.accept(seciliUcus.ucusKodu);
+                    return;
+                }
+                hata = sonuc.getMesaj();
             }
+            formHataLbl.setText(hata);
+            formHataLbl.setVisible(true);
+            formHataLbl.setManaged(true);
         });
 
         HBox kural = satir(10, Ikon.of(Ikon.BILGI, 16, "ikon-mavi"),
@@ -335,11 +351,22 @@ public final class YolcuIslemleriEkrani {
                 kaydetBtn);
         form.setSpacing(12);
         dikeyBuyut(form);
+        // kisa pencerede kartlar ezilip yazilar kesilmesin; yer yoksa sayfa kayar
+        ucusKart.setMinHeight(Region.USE_PREF_SIZE);
+        koltukKart.setMinHeight(Region.USE_PREF_SIZE);
+        form.setMinHeight(Region.USE_PREF_SIZE);
 
-        VBox sagSutun = new VBox(20, koltukKart, form);
-        genislik(sagSutun, 400);
-
-        HBox govde = new HBox(20, solSutun, sagSutun);
+        // Pencere daralinca iki sutun sigmaz; o zaman harita ve form tablonun altina iner.
+        // Karar sahne genisligine gore verilir (icerigin kendi genisligi min boyuttan etkilenir).
+        StackPane govde = new StackPane();
+        yerlesimKur(govde, true, ucusKart, tabloKart, koltukKart, form);
+        kok.widthProperty().addListener((o, eski, yeni) -> {
+            boolean eskiDar = eski.doubleValue() < IKI_SUTUN_ESIK;
+            boolean yeniDar = yeni.doubleValue() < IKI_SUTUN_ESIK;
+            if (eskiDar != yeniDar) {
+                yerlesimKur(govde, yeniDar, ucusKart, tabloKart, koltukKart, form);
+            }
+        });
 
         Button biletOlusturBtn = btn("Bilet Oluştur", Ikon.QR, "btn-ana");
         biletOlusturBtn.setOnAction(e -> {
@@ -359,12 +386,31 @@ public final class YolcuIslemleriEkrani {
         });
 
         BorderPane kabuk = kabuk(3, tumUcuslar.size(), kuyrukSayisi,
-                aktifKullanici, koyuTema, sayfaSec, temaDegistir, cikisYap,
-                "Yolcu İşlemleri", "Uçuş seçin, yolcu ekleyin, arayın veya QR biniş kartı oluşturun",
+                oturum, koyuTema, sayfaSec, temaDegistir, cikisYap,
+                "Yolcu İşlemleri", "Uçuş seçin, yolcu ekleyin, arayın veya biniş kartı oluşturun",
                 govde, biletOlusturBtn);
         kabukRef[0] = kabuk;
         kok.getChildren().add(kabuk);
+        // Sigmazsa ortalanip dort yandan kesilmesin; baslik ve butonlar hep gorunsun
+        StackPane.setAlignment(kabuk, Pos.TOP_LEFT);
         return kok;
+    }
+
+    // Iki sutun: solda ucus + tablo, sagda harita + form.
+    // Tek sutun (dar pencere): ucus, tablo, altinda harita ve form yan yana.
+    private static void yerlesimKur(StackPane govde, boolean dar,
+            Region ucusKart, Region tabloKart, Region koltukKart, Region form) {
+        if (dar) {
+            // ust kapsayici kaydirdiginda tablo ezilip kaybolmasin
+            tabloKart.setMinHeight(DAR_TABLO_YUKSEKLIK);
+            HBox alt = new HBox(20, koltukKart, buyut(form));
+            govde.getChildren().setAll(new VBox(20, ucusKart, tabloKart, alt));
+            return;
+        }
+        tabloKart.setMinHeight(Region.USE_COMPUTED_SIZE);
+        VBox solSutun = buyut(new VBox(20, ucusKart, tabloKart));
+        VBox sagSutun = genislik(new VBox(20, koltukKart, form), 400);
+        govde.getChildren().setAll(new HBox(20, solSutun, sagSutun));
     }
 
     // --- Etkilesimli 72 Koltuklu Harita ---
@@ -492,7 +538,16 @@ public final class YolcuIslemleriEkrani {
         yazdirBtn.setOnAction(e -> {
             PrinterJob job = PrinterJob.createPrinterJob();
             if (job != null && job.showPrintDialog(kok.getScene().getWindow())) {
-                if (job.printPage(bilet)) {
+                // 720 px bilet A4 dikeye sigmaz; en boy orani korunarak yazdirilabilir alana kucult
+                PageLayout sayfa = job.getJobSettings().getPageLayout();
+                double olcek = Math.min(1, Math.min(
+                        sayfa.getPrintableWidth() / bilet.getBoundsInParent().getWidth(),
+                        sayfa.getPrintableHeight() / bilet.getBoundsInParent().getHeight()));
+                Scale kucult = new Scale(olcek, olcek);
+                bilet.getTransforms().add(kucult);
+                boolean basildi = job.printPage(bilet);
+                bilet.getTransforms().remove(kucult);
+                if (basildi) {
                     job.endJob();
                 }
             }
@@ -502,7 +557,7 @@ public final class YolcuIslemleriEkrani {
         pngBtn.setOnAction(e -> biletPngKaydet(bilet, u.ucusKodu + "_" + y.koltukNo + ".png"));
 
         HBox butonlar = satir(10,
-                lbl("QR yalnızca bilet no, uçuş ve koltuğu içerir; kimlik no gönderilmez.", "modal-not"),
+                lbl("Doğrulama deseni okutulabilir QR değildir; kimlik no içermez.", "modal-not"),
                 esnek(), yazdirBtn, pngBtn);
         butonlar.setMaxWidth(720);
 
@@ -634,6 +689,50 @@ public final class YolcuIslemleriEkrani {
     }
 
     // --- Yardimcilar ---
+    // Kayit oncesi ekran kurallari; sorun yoksa null doner.
+    // Bos ad/bilet, ';' ve cakisma kontrolu yolcuEkleDetayli'da kalir.
+    // Kimlik ve koltuk kurali veri katmaniyla ayni yerden gelir (YolcuKurallari)
+    private static String formHatasi(int yolcuSayisi, String tcNo, String koltukNo) {
+        if (yolcuSayisi >= KAPASITE) {
+            return "Uçak dolu: " + KAPASITE + " koltuğun tamamı satıldı, yeni yolcu eklenemez.";
+        }
+        String tc = tcNo == null ? "" : tcNo.strip();
+        if (tc.isEmpty()) {
+            return "TC / Pasaport No boş bırakılamaz.";
+        }
+        // TC: 11 rakam; pasaport: 6-9 harf/rakam (';' gibi isaretler boylece elenir)
+        if (!YolcuKurallari.kimlikGecerliMi(tc)) {
+            return "Geçersiz TC / Pasaport No: TC 11 rakam, pasaport 6-9 harf veya rakam olmalı.";
+        }
+        String koltuk = koltukNo == null ? "" : koltukNo.strip().toUpperCase(Locale.ROOT);
+        if (koltuk.isEmpty()) {
+            return "Koltuk boş bırakılamaz; haritadan boş bir koltuk seçin.";
+        }
+        // gecerli koltuklar 1A ... 12F
+        if (YolcuKurallari.koltukNormalle(koltuk) == null) {
+            return "Geçersiz koltuk \"" + koltuk + "\": 1-12 arası sıra ve A-F harfi olmalı (örnek 7C).";
+        }
+        return null;
+    }
+
+    // Tum ucuslarda kullanilmayan ilk bilet numarasini bulur
+    private static String bosBiletNoBul(String onEk, List<UcusNode> ucuslar) {
+        int no = ILK_BILET_NO;
+        while (biletKullaniliyor(onEk + "-" + no, ucuslar)) {
+            no++;
+        }
+        return onEk + "-" + no;
+    }
+
+    private static boolean biletKullaniliyor(String biletNo, List<UcusNode> ucuslar) {
+        for (UcusNode u : ucuslar) {
+            if (u.yolcular.stream().anyMatch(y -> biletNo.equalsIgnoreCase(y.biletNo))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static String ilkBosKoltukBul(Map<String, YolcuNode> doluMap) {
         String[] harfler = {"A", "B", "C", "D", "E", "F"};
         for (int sut = 1; sut <= 12; sut++) {
@@ -643,6 +742,14 @@ public final class YolcuIslemleriEkrani {
             }
         }
         return "";
+    }
+
+    // Arama kutusu: ad, TC, bilet no veya koltukta gecen metin (paket ici: deneyle sinanir).
+    // toLowerCase(Locale.ROOT) "İ"yi "i + nokta" yapar ve "irem" "İrem"i bulmazdi; bu yuzden iki taraf da
+    // ayni katlamadan gecer: I/İ/ı/i ayni harf, ş/ğ/ü/ö/ç de s/g/u/o/c sayilir
+    static boolean aramayaUyar(YolcuNode y, String arama) {
+        String metin = y.adSoyad + " " + y.tcNo + " " + y.biletNo + " " + y.koltukNo;
+        return KullaniciYoneticisi.kucuk(metin).contains(KullaniciYoneticisi.kucuk(arama));
     }
 
     private static String maskeliTc(String tc) {

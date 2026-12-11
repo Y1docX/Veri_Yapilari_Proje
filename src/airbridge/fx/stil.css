@@ -103,8 +103,9 @@
 .durum-alt { -fx-text-fill: rgba(255, 255, 255, 0.45); -fx-font-size: 11px; }
 .canli-nokta { -fx-fill: #32D583; -fx-effect: dropshadow(gaussian, rgba(50, 213, 131, 0.8), 6, 0.3, 0, 0); }
 .kullanici-kart { -fx-padding: 10 8; -fx-border-color: rgba(255, 255, 255, 0.08) transparent transparent transparent; }
+.kullanici-kart:hover { -fx-background-color: rgba(255, 255, 255, 0.06); -fx-background-radius: 10; }
 .kullanici-ad { -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 12.5px; }
-.kullanici-rol { -fx-text-fill: rgba(255, 255, 255, 0.5); -fx-font-size: 11px; }
+.kullanici-eposta { -fx-text-fill: rgba(255, 255, 255, 0.5); -fx-font-size: 11px; }
 .kullanici-kart .ikon-soluk { -fx-background-color: rgba(255, 255, 255, 0.45); }
 
 /* ---------- ust cubuk ---------- */
@@ -117,6 +118,24 @@
 .sayfa-baslik { -fx-text-fill: -c-text; -fx-font-size: 21px; -fx-font-weight: bold; }
 .sayfa-alt { -fx-text-fill: -c-muted; -fx-font-size: 12.5px; }
 .icerik { -fx-padding: 24 28 24 28; }
+/* sayfa kaydirma: sadece kabugun kendi kaydirma alani (ic ScrollPane'ler etkilenmesin diye ">") */
+.sayfa-kaydirma, .sayfa-kaydirma > .viewport { -fx-background-color: transparent; -fx-background: transparent; }
+.sayfa-kaydirma { -fx-padding: 0; -fx-background-insets: 0; }
+.sayfa-kaydirma > .scroll-bar { -fx-background-color: transparent; -fx-padding: 2; }
+.sayfa-kaydirma > .scroll-bar:vertical { -fx-pref-width: 10; }
+.sayfa-kaydirma > .scroll-bar:horizontal { -fx-pref-height: 10; }
+.sayfa-kaydirma > .scroll-bar > .thumb { -fx-background-color: -c-border-strong; -fx-background-radius: 4; }
+.sayfa-kaydirma > .scroll-bar > .track { -fx-background-color: transparent; }
+.sayfa-kaydirma > .scroll-bar > .increment-button, .sayfa-kaydirma > .scroll-bar > .decrement-button { -fx-padding: 0; -fx-pref-width: 0; -fx-pref-height: 0; }
+.sayfa-kaydirma > .scroll-bar > .increment-button > .increment-arrow, .sayfa-kaydirma > .scroll-bar > .decrement-button > .decrement-arrow { -fx-shape: null; -fx-padding: 0; }
+.sayfa-kaydirma > .corner { -fx-background-color: transparent; }
+/* koyu temada ic kaydirma cubuklari (hash kovalari, BST, rota sonuclari) varsayilan acik renkte kaliyordu */
+.root.dark .scroll-bar { -fx-background-color: transparent; }
+.root.dark .scroll-bar > .track { -fx-background-color: -c-surface-2; -fx-border-color: transparent; }
+.root.dark .scroll-bar > .thumb { -fx-background-color: -c-border-strong; }
+.root.dark .scroll-bar > .increment-button, .root.dark .scroll-bar > .decrement-button { -fx-background-color: transparent; }
+.root.dark .scroll-bar > .increment-button > .increment-arrow, .root.dark .scroll-bar > .decrement-button > .decrement-arrow { -fx-background-color: -c-muted; }
+.root.dark .scroll-pane > .corner { -fx-background-color: transparent; }
 .tarih-cip { -fx-background-color: -c-surface-2; -fx-border-color: -c-border; -fx-background-radius: 9; -fx-border-radius: 9; -fx-padding: 0 12; -fx-min-height: 40; }
 .tarih-cip .label { -fx-text-fill: -c-text-2; -fx-font-size: 12.5px; -fx-font-weight: bold; }
 .zil-nokta { -fx-fill: -s-red; -fx-stroke: -c-surface; -fx-stroke-width: 2; }
@@ -233,8 +252,12 @@
 .combo-box .list-cell { -fx-background-color: transparent; -fx-text-fill: -c-text; -fx-padding: 0 0 0 12; -fx-font-size: 13px; }
 .combo-box .arrow-button, .date-picker .arrow-button { -fx-background-color: transparent; -fx-padding: 0 14 0 8; }
 .combo-box .arrow { -fx-background-color: -c-muted; -fx-shape: "M7 10l5 5 5-5z"; -fx-padding: 3 5; }
+/* Ucus formundaki yan yana Kalkis/Varis kutulari: dar cekmecede sehir adi sigsin diye ok boslugu daha az */
+.combo-box.rota-secim .arrow-button { -fx-padding: 0 8 0 4; }
 .date-picker .arrow { -fx-background-color: -c-muted; -fx-padding: 7; }
-.date-picker .text-field { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0 0 0 12; -fx-text-fill: -c-text; -fx-font-size: 13px; }
+/* duzenlenebilir combo editoru de tema rengini alsin (koyu temada beyaz kutu kalmasin) */
+.date-picker .text-field, .combo-box .text-field { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0 0 0 12; -fx-text-fill: -c-text; -fx-font-size: 13px; }
+.date-picker.alan-hata { -fx-border-color: -s-red; -fx-border-width: 1.5; -fx-background-color: -s-red-bg; }
 .combo-buyuk { -fx-min-height: 46; -fx-pref-height: 46; -fx-background-color: -c-surface-2; }
 .combo-buyuk .list-cell { -fx-font-size: 15px; -fx-font-weight: bold; }
 
@@ -242,6 +265,8 @@
 .check-box > .box { -fx-background-color: -c-surface; -fx-border-color: -c-border-strong; -fx-background-radius: 5; -fx-border-radius: 5; -fx-background-insets: 0; -fx-padding: 3; }
 .check-box:selected > .box { -fx-background-color: -c-primary; -fx-border-color: -c-primary; }
 .check-box:selected > .box > .mark { -fx-background-color: white; }
+/* zorunlu onay kutusu isaretlenmeden gonderilince */
+.check-box.onay-hata > .box { -fx-border-color: -s-red; -fx-border-width: 1.5; }
 
 /* ---------- ciplar ve segment ---------- */
 .cip { -fx-background-color: -c-surface; -fx-border-color: -c-border-strong; -fx-background-radius: 999; -fx-border-radius: 999; -fx-padding: 7 8 7 14; -fx-min-height: 36; }
@@ -436,7 +461,6 @@
 .sehir-hale { -fx-fill: rgba(91, 149, 255, 0.25); }
 .sehir-nokta { -fx-fill: white; -fx-effect: dropshadow(gaussian, rgba(130, 170, 255, 0.9), 8, 0.4, 0, 0); }
 .sehir-kod { -fx-text-fill: rgba(255, 255, 255, 0.85); -fx-font-family: "Menlo"; -fx-font-size: 11.5px; -fx-font-weight: bold; }
-.harita-ucus { -fx-text-fill: white; -fx-font-size: 11px; -fx-font-weight: bold; -fx-background-color: rgba(47, 111, 237, 0.85); -fx-background-radius: 6; -fx-padding: 3 8; }
 .giris-sag .alan .ikon { -fx-background-color: -c-subtle; }
 
 /* ---------- modal + bilet ---------- */
@@ -473,3 +497,14 @@
 .cizelge-kod-ic { -fx-text-fill: #7A2E0E; -fx-background-color: rgba(255, 255, 255, 0.9); -fx-background-radius: 4; -fx-padding: 0 5; }
 .cizelge-simdi { -fx-stroke: -c-primary; -fx-stroke-width: 1.5; -fx-stroke-dash-array: 3 3; }
 .cizelge-simdi-yazi { -fx-text-fill: white; -fx-background-color: -c-primary; -fx-background-radius: 5; -fx-padding: 1 6; -fx-font-size: 9.5px; -fx-font-weight: bold; }
+
+/* ---------- kurtarma kodu ve profil ---------- */
+.kurtarma-kod-kutu {
+    -fx-background-color: -c-surface-2; -fx-border-color: -c-border-strong; -fx-border-style: segments(5, 4);
+    -fx-background-radius: 12; -fx-border-radius: 12; -fx-padding: 14 16;
+}
+.kurtarma-kod { -fx-font-family: "Menlo"; -fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: -c-text; }
+.profil-kok { -fx-background-color: -c-surface; -fx-padding: 24 28 22 28; }
+.profil-ad { -fx-text-fill: -c-text; -fx-font-size: 17px; -fx-font-weight: bold; }
+.profil-eposta { -fx-text-fill: -c-muted; -fx-font-size: 12.5px; }
+.av-profil .label { -fx-font-size: 17px; }

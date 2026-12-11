@@ -6,9 +6,11 @@ import airbridge.model.UcusNode;
 // Hash tablosunu elle kontrol eden basit test (kutuphane kullanmadan)
 // Calistirma: javac -d out -sourcepath src test/airbridge/UcusHashTableTest.java && java -cp out airbridge.UcusHashTableTest
 public class UcusHashTableTest {
+    static int toplam = 0;
     static int hataSayisi = 0;
 
     static void kontrol(String ad, boolean sonuc) {
+        toplam++;
         System.out.println((sonuc ? "GECTI  " : "KALDI  ") + ad);
         if (!sonuc) {
             hataSayisi++;
@@ -88,6 +90,33 @@ public class UcusHashTableTest {
         kontrol("null kod aranirsa null donmeli", bos.ara(null) == null);
         kontrol("null kod silinirse false donmeli", !bos.sil(null));
 
-        System.out.println(hataSayisi == 0 ? "\nTum testler gecti." : "\nHata sayisi: " + hataSayisi);
+        // zincirKodlari: ekran gercek zincir sirasini gostersin diye salt okunur erisim
+        // 8 kovada tek harfli kodun kovasi harf kodu % 8: A=65, I=73, Q=81 hepsi 1. kovaya duser
+        UcusHashTable zincir = new UcusHashTable(8);
+        zincir.ekle(ucusOlustur("A"));
+        zincir.ekle(ucusOlustur("I"));
+        zincir.ekle(ucusOlustur("Q"));
+        zincir.ekle(ucusOlustur("B"));
+        String[] kova1 = zincir.zincirKodlari(1);
+        kontrol("zincirKodlari son ekleneni basta vermeli",
+                kova1.length == 3 && kova1[0].equals("Q") && kova1[1].equals("I") && kova1[2].equals("A"));
+        kontrol("zincirKodlari diger kovada yalniz kendi ucusunu vermeli",
+                zincir.zincirKodlari(2).length == 1 && zincir.zincirKodlari(2)[0].equals("B"));
+        kontrol("zincirKodlari bos kovada bos dizi vermeli", zincir.zincirKodlari(0).length == 0);
+        kontrol("zincirKodlari sinir disinda bos dizi vermeli",
+                zincir.zincirKodlari(-1).length == 0 && zincir.zincirKodlari(8).length == 0);
+        kova1[0] = "DEGISTI";
+        kontrol("zincirKodlari tabloyu degistirmemeli",
+                zincir.zincirKodlari(1)[0].equals("Q") && zincir.ucusSayisi() == 4 && zincir.ara("Q") != null);
+        zincir.sil("I");
+        String[] silinince = zincir.zincirKodlari(1);
+        kontrol("silinen kod zincirden cikmali", silinince.length == 2
+                && silinince[0].equals("Q") && silinince[1].equals("A"));
+
+        System.out.println("\nToplam: " + toplam + ", gecen: " + (toplam - hataSayisi) + ", kalan: " + hataSayisi);
+        System.out.println(hataSayisi == 0 ? "Tum testler gecti." : "Hata sayisi: " + hataSayisi);
+        if (hataSayisi > 0) {
+            System.exit(1);
+        }
     }
 }

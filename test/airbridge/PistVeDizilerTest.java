@@ -2,17 +2,42 @@ package airbridge;
 
 import airbridge.datastructures.PistKuyrugu;
 import airbridge.datastructures.PistVeDiziler;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 // Pist islemlerini elle kontrol eden basit test (kutuphane kullanmadan)
 // Calistirma: javac -d out -sourcepath src test/airbridge/PistVeDizilerTest.java && java -cp out airbridge.PistVeDizilerTest
 public class PistVeDizilerTest {
+    static int toplam = 0;
+    static int gecen = 0;
     static int hataSayisi = 0;
 
     static void kontrol(String ad, boolean sonuc) {
         System.out.println((sonuc ? "GECTI  " : "KALDI  ") + ad);
-        if (!sonuc) {
+        toplam++;
+        if (sonuc) {
+            gecen++;
+        } else {
             hataSayisi++;
         }
+    }
+
+    static String oku(Path dosya) throws java.io.IOException {
+        return Files.readString(dosya, StandardCharsets.UTF_8);
+    }
+
+    static void yaz(Path dosya, String icerik) throws java.io.IOException {
+        Files.write(dosya, icerik.getBytes(StandardCharsets.UTF_8));
+    }
+
+    static void klasoruSil(Path klasor) throws java.io.IOException {
+        try (var akis = Files.list(klasor)) {
+            for (Path p : akis.toList()) {
+                Files.delete(p);
+            }
+        }
+        Files.delete(klasor);
     }
 
     public static void main(String[] args) throws java.io.IOException {
@@ -78,8 +103,8 @@ public class PistVeDizilerTest {
                 && kuyruk.siradakiUcus().ucusKodu.equals("PC20"));
 
         // dosyaya kaydetme ve dosyadan yukleme (gecici dosya ile, gercek tanimlar.abg'ye dokunmaz)
-        String yol = System.getProperty("java.io.tmpdir") + "/airbridge-test-tanimlar.abg";
-        new java.io.File(yol).delete();
+        Path klasor = Files.createTempDirectory("airbridge-test");
+        String yol = klasor.resolve("tanimlar.abg").toString();
 
         PistVeDiziler kayitli = new PistVeDiziler(2);
         kayitli.dosyadanYukle(yol);
@@ -109,7 +134,16 @@ public class PistVeDizilerTest {
         bozuk.dosyadanYukle(yol);
         kontrol("bozuk satirlar atlanmali, saglam olanlar okunmali",
                 bozuk.getHavayollari().length == 1 && bozuk.pistSayisi() == 1
-                && bozuk.bosPistBul() == -1 && bozuk.pistEkle() == 4);
+                && bozuk.bosPistBul() == -1 && bozuk.pistEkle() == 8);
+
+        // silinen ucusun pistte kalmamasi
+        PistVeDiziler silmeKulesi = new PistVeDiziler(2);
+        silmeKulesi.ucusaPistAta("TK50");
+        silmeKulesi.ucusaPistAta("TK51");
+        kontrol("ucusun pisti bosaltilmali", silmeKulesi.ucusPistiniBosalt("TK50") && silmeKulesi.bosPistBul() == 1);
+        kontrol("pistte olmayan ucus icin false donmeli", !silmeKulesi.ucusPistiniBosalt("TK50")
+                && !silmeKulesi.ucusPistiniBosalt("YOK99") && silmeKulesi.musaitPistSayisi() == 1);
+        kontrol("diger pist dolu kalmali", silmeKulesi.pistGetir(1).aktifUcusKodu.equals("TK51"));
 
         // ayni pist numarasi dosyada iki kez yazilmissa ilki gecerli olmali
         DosyaYoneticisi.dosyayiYenidenYaz(yol, "PIST;1;MUSAIT;YOK\nPIST;1;DOLU;TK9\nPIST;2;MUSAIT;YOK\n");
@@ -118,10 +152,12 @@ public class PistVeDizilerTest {
         kontrol("tekrar eden pist numarasi atlanmali",
                 tekrarli.pistSayisi() == 2 && tekrarli.musaitPistSayisi() == 2);
 
-        tekrarli.pistDurumuDegistir(1, false, "TK;1");
+        kontrol("; iceren ucus kodu pist yazimi icin reddedilmeli",
+                !tekrarli.pistDurumuDegistir(1, false, "TK;1") && tekrarli.musaitPistSayisi() == 2);
+        yaz(Path.of(yol), "PIST;1;DOLU;TK;1\nPIST;2;MUSAIT;YOK\n");
         PistVeDiziler noktali = new PistVeDiziler(0);
         noktali.dosyadanYukle(yol);
-        kontrol("; iceren ucus kodu dosyadan ayni geri gelmeli",
+        kontrol("elle yazilmis ; iceren ucus kodu TK;1 olarak okunmali",
                 noktali.pistGetir(0).aktifUcusKodu.equals("TK;1"));
 
         noktali.pistDurumuDegistir(1, true, "YOK");
@@ -141,8 +177,169 @@ public class PistVeDizilerTest {
         kontrol("okunamayan dosyanin uzerine yazilmamali",
                 java.nio.file.Files.size(java.nio.file.Path.of(yol)) == bozukBaytlar.length);
 
-        new java.io.File(yol).delete();
+        // Y1: okunamayan dosya arayuze bildirilmeli, mesaj dosya adini soylemeli
+        String hata = okunamayan.dosyaHatasi();
+        kontrol("okunamayan dosyada dosyaHatasi dolu ve dosya adini soyluyor",
+                hata != null && hata.contains("tanimlar.abg"));
+        kontrol("okunabilen dosyada ve dosyasiz kulede dosyaHatasi null",
+                kayitli.dosyaHatasi() == null && new PistVeDiziler(2).dosyaHatasi() == null);
+        yaz(Path.of(yol), "SEHIR;IST\n");
+        okunamayan.dosyadanYukle(yol);
+        kontrol("dosya duzeltilip yeniden yuklenince dosyaHatasi null", okunamayan.dosyaHatasi() == null);
 
-        System.out.println(hataSayisi == 0 ? "\nTum testler gecti." : "\nHata sayisi: " + hataSayisi);
+        klasoruSil(klasor);
+
+        bozukSatirTesti();
+        pistDurumuKurallariTesti();
+        atamaTesti();
+        ayniUcusTekPistTesti();
+
+        System.out.println("\nToplam: " + toplam + ", gecen: " + gecen + ", kalan: " + hataSayisi);
+        if (hataSayisi > 0) {
+            System.exit(1);
+        }
+    }
+
+    // islenemeyen satirlar silinmemeli, kayitta birebir geri yazilmali
+    static void bozukSatirTesti() throws java.io.IOException {
+        Path klasor = Files.createTempDirectory("airbridge-test");
+        try {
+            Path dosya = klasor.resolve("tanimlar.abg");
+            String bozukIcerik = "PIST;1;MUSAIT;YOK\nPIST;2;musait;YOK\nPIST;x;MUSAIT;YOK\n"
+                    + "PIST;7;UCUYOR;YOK\nSACMA SATIR\n";
+            yaz(dosya, bozukIcerik);
+            PistVeDiziler kule = new PistVeDiziler(0);
+            kule.dosyadanYukle(dosya.toString());
+            kontrol("kucuk harfli durum kurtarilmali, bozuk pistler yuklenmemeli",
+                    kule.pistSayisi() == 2 && kule.musaitPistSayisi() == 2);
+            kontrol("uc bozuk satir sayilmali", kule.bozukSatirSayisi() == 3);
+            kontrol("yuklemek dosyayi degistirmemeli", oku(dosya).equals(bozukIcerik));
+            kontrol("okunabilen bozuk numara (7) yeniden verilmemeli", kule.pistEkle() == 8);
+            kontrol("uc bozuk satir dosyada birebir kalmali, gecerli satirlar basta olmali", oku(dosya).equals(
+                    "PIST;1;MUSAIT;YOK\nPIST;2;MUSAIT;YOK\nPIST;8;MUSAIT;YOK\n"
+                    + "PIST;x;MUSAIT;YOK\nPIST;7;UCUYOR;YOK\nSACMA SATIR\n"));
+            PistVeDiziler ikinci = new PistVeDiziler(0);
+            ikinci.dosyadanYukle(dosya.toString());
+            kontrol("tekrar yuklemede bozuk satir sayisi ve pistler ayni kalmali",
+                    ikinci.bozukSatirSayisi() == 3 && ikinci.pistSayisi() == 3);
+
+            // tanim ve tekrar eden pist satirlari
+            yaz(dosya, "HAVAYOLU;\nHAVAYOLU;A\nHAVAYOLU;A\n\nSEHIR;X\nUCAK;Y\nPIST;1;MUSAIT;YOK\nPIST;1;DOLU;TK9\n");
+            PistVeDiziler tanimli = new PistVeDiziler(0);
+            tanimli.dosyadanYukle(dosya.toString());
+            kontrol("bos/tekrar tanim ve bos satir atilmali, bilinmeyen tur ve tekrar pist korunmali",
+                    tanimli.getHavayollari().length == 1 && tanimli.getSehirler().length == 1
+                    && tanimli.bozukSatirSayisi() == 2 && tanimli.pistSayisi() == 1);
+            tanimli.sehirEkle("Y");
+            kontrol("kayitta atilanlar gitmeli, korunanlar kalmali", oku(dosya).equals(
+                    "HAVAYOLU;A\nSEHIR;X\nSEHIR;Y\nPIST;1;MUSAIT;YOK\nUCAK;Y\nPIST;1;DOLU;TK9\n"));
+
+            // BOM'lu dosya
+            yaz(dosya, "\uFEFFHAVAYOLU;THY\nPIST;1;MUSAIT;YOK\n");
+            PistVeDiziler bomlu = new PistVeDiziler(0);
+            bomlu.dosyadanYukle(dosya.toString());
+            kontrol("BOM'lu dosyada ilk satir okunmali", bomlu.getHavayollari().length == 1
+                    && bomlu.getHavayollari()[0].equals("THY") && bomlu.bozukSatirSayisi() == 0);
+            bomlu.saatEkle("10:00");
+            kontrol("kayitta BOM yazilmamali", oku(dosya).startsWith("HAVAYOLU;THY\n"));
+
+            kontrol("dosyasiz kulede bozuk satir 0 olmali", new PistVeDiziler(2).bozukSatirSayisi() == 0);
+        } finally {
+            klasoruSil(klasor);
+        }
+    }
+
+    // pist yazim kurallari: gecersiz kod, dolu pist, hicbir red dosyayi degistirmemeli
+    static void pistDurumuKurallariTesti() throws java.io.IOException {
+        Path klasor = Files.createTempDirectory("airbridge-test");
+        try {
+            Path dosya = klasor.resolve("tanimlar.abg");
+            PistVeDiziler kule = new PistVeDiziler(2);
+            kule.dosyadanYukle(dosya.toString());
+            String baslangic = oku(dosya);
+
+            kontrol("null kod reddedilmeli", !kule.pistDurumuDegistir(1, false, null));
+            kontrol("bos kod reddedilmeli", !kule.pistDurumuDegistir(1, false, "")
+                    && !kule.pistDurumuDegistir(1, false, "   "));
+            kontrol("YOK kodu harf farksiz reddedilmeli", !kule.pistDurumuDegistir(1, false, "YOK")
+                    && !kule.pistDurumuDegistir(1, false, "yok") && !kule.pistDurumuDegistir(1, false, " Yok "));
+            kontrol("; ve satir sonu iceren kod reddedilmeli", !kule.pistDurumuDegistir(1, false, "TK;1")
+                    && !kule.pistDurumuDegistir(1, false, "TK\n1") && !kule.pistDurumuDegistir(1, false, "TK\r1"));
+            kontrol("reddedilen yazimlar dosyayi degistirmemeli ve DOLU yazmamali",
+                    oku(dosya).equals(baslangic) && !oku(dosya).contains("PIST;1;DOLU;")
+                    && kule.musaitPistSayisi() == 2);
+
+            kontrol("gecerli kod pisti doldurmali", kule.pistDurumuDegistir(1, false, " TK1 ")
+                    && kule.pistGetir(0).aktifUcusKodu.equals("TK1") && oku(dosya).contains("PIST;1;DOLU;TK1\n"));
+            String doluHal = oku(dosya);
+            kontrol("dolu piste ikinci ucus yazilamamali, eski kod durmali",
+                    !kule.pistDurumuDegistir(1, false, "TK2") && kule.pistGetir(0).aktifUcusKodu.equals("TK1")
+                    && oku(dosya).equals(doluHal));
+            kontrol("dolu pist once bosaltilinca yeni ucus alabilmeli", kule.pistDurumuDegistir(1, true, "YOK")
+                    && kule.pistDurumuDegistir(1, false, "TK2") && kule.pistGetir(0).aktifUcusKodu.equals("TK2"));
+            kule.pistiBakimaAl(2);
+            String bakimHal = oku(dosya);
+            kontrol("bakimdaki pist dolu yapilamamali ve dosya degismemeli",
+                    !kule.pistDurumuDegistir(2, false, "TK3") && oku(dosya).equals(bakimHal));
+        } finally {
+            klasoruSil(klasor);
+        }
+    }
+
+    // Y3: ayni ucus iki piste yazilamaz; silinen ucusun dolu kalan butun pistleri bosalir
+    static void ayniUcusTekPistTesti() throws java.io.IOException {
+        Path klasor = Files.createTempDirectory("airbridge-test");
+        try {
+            Path dosya = klasor.resolve("tanimlar.abg");
+            // eski surumde ayni ucus iki piste yazilmis olabilir
+            yaz(dosya, "PIST;1;DOLU;TK3\nPIST;2;DOLU;TK3\nPIST;3;DOLU;TK4\nPIST;4;MUSAIT;YOK\n");
+            PistVeDiziler kule = new PistVeDiziler(0);
+            kule.dosyadanYukle(dosya.toString());
+            String once = oku(dosya);
+
+            kontrol("pistteki ucus baska piste elle yazilamamali",
+                    !kule.pistDurumuDegistir(4, false, "TK3") && !kule.pistDurumuDegistir(4, false, " TK4 ")
+                    && kule.musaitPistSayisi() == 1 && oku(dosya).equals(once));
+            kontrol("pistteki ucusa ikinci pist atanamamali",
+                    kule.ucusaPistAta("TK4") == -1 && kule.musaitPistSayisi() == 1);
+            kontrol("ucusunPistNo ilk dolu pisti vermeli, yoksa -1",
+                    kule.ucusunPistNo("TK3") == 1 && kule.ucusunPistNo("TK4") == 3 && kule.ucusunPistNo("TK9") == -1
+                    && kule.ucusunPistNo(null) == -1);
+
+            kontrol("silinen ucusun butun pistleri bosalmali", kule.ucusPistiniBosalt("TK3")
+                    && kule.musaitPistSayisi() == 3 && kule.pistGetir(2).aktifUcusKodu.equals("TK4"));
+            kontrol("dosyada silinen ucus kalmamali, digeri durmali",
+                    !oku(dosya).contains("TK3") && oku(dosya).contains("PIST;3;DOLU;TK4\n"));
+            kontrol("bosalan ucus yeniden yalniz bir piste yazilabilmeli",
+                    kule.pistDurumuDegistir(4, false, "TK3") && !kule.pistDurumuDegistir(1, false, "TK3")
+                    && kule.ucusunPistNo("TK3") == 4);
+        } finally {
+            klasoruSil(klasor);
+        }
+    }
+
+    // ucusaPistAta ve siradakineIzinVer basarisiz atamada ucagi kaybetmemeli
+    static void atamaTesti() {
+        PistVeDiziler kule = new PistVeDiziler(1);
+        kontrol("ucusaPistAta bos kodda -1 donmeli", kule.ucusaPistAta("") == -1 && kule.ucusaPistAta(null) == -1
+                && kule.ucusaPistAta("TK;1") == -1 && kule.ucusaPistAta("yok") == -1);
+        kontrol("basarisiz atama pisti doldurmamali", kule.musaitPistSayisi() == 1 && kule.bosPistBul() == 1);
+
+        kontrol("null kuyrukta -1 donmeli", kule.siradakineIzinVer(null) == -1);
+
+        // pist yokken ucak kuyruktan cikmamali
+        PistVeDiziler pistsiz = new PistVeDiziler(0);
+        PistKuyrugu kuyruk = new PistKuyrugu();
+        kuyruk.sirayaEkle("TK1", "KALKIS");
+        kontrol("pist yokken ucak kaybolmamali", pistsiz.siradakineIzinVer(kuyruk) == -1
+                && kuyruk.ucakSayisi() == 1 && kuyruk.siradakiUcus().ucusKodu.equals("TK1"));
+
+        // "YOK" kodlu ucak kuyruga hic girmez, boylece pist atamasi sirasinda takilip kalamaz
+        PistKuyrugu kotu = new PistKuyrugu();
+        kontrol("YOK kodlu ucak kuyruga girmemeli, izin verilememeli", !kotu.sirayaEkle("YOK", "INIS")
+                && kule.siradakineIzinVer(kotu) == -1 && kotu.bosMu() && kule.musaitPistSayisi() == 1);
+
+        kontrol("atama basariliysa ucak kuyruktan cikmali", kule.siradakineIzinVer(kuyruk) == 1
+                && kuyruk.bosMu() && kule.pistGetir(0).aktifUcusKodu.equals("TK1"));
     }
 }

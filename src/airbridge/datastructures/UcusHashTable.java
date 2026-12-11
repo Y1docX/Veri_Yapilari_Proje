@@ -29,6 +29,27 @@ public class UcusHashTable {
         return ucusSayisi;
     }
 
+    // kovadaki zinciri sirasiyla (yeni eklenen basta) kod dizisi olarak verir, sinir disiysa bos dizi.
+    // Ekranin hash fonksiyonunu kopyalamadan gercek zinciri gosterebilmesi icin; tabloyu degistirmez.
+    public String[] zincirKodlari(int kovaIndeksi) {
+        if (kovaIndeksi < 0 || kovaIndeksi >= kovaSayisi) {
+            return new String[0];
+        }
+
+        int uzunluk = 0;
+        for (HashNode gecici = kovalar[kovaIndeksi]; gecici != null; gecici = gecici.next) {
+            uzunluk++;
+        }
+
+        String[] kodlar = new String[uzunluk];
+        int i = 0;
+        for (HashNode gecici = kovalar[kovaIndeksi]; gecici != null; gecici = gecici.next) {
+            kodlar[i] = gecici.ucusKodu;
+            i++;
+        }
+        return kodlar;
+    }
+
     public int kovaSayisi() {
         return kovaSayisi;
     }

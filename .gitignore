@@ -26,6 +26,10 @@ replay_pid*
 ucuslar.abg
 yolcular.abg
 kullanicilar.abg
+hesaplar.abg
+hesaplar.abg.tmp
+kuyruk.abg
+*.abg.tmp
 *_rapor.csv
 
 .vscode/

@@ -2,17 +2,18 @@ package airbridge.fx;
 
 import static airbridge.fx.FxBilesen.*;
 
+import airbridge.datastructures.DinamikDizi;
 import airbridge.datastructures.PistKuyrugu;
 import airbridge.datastructures.PistVeDiziler;
 import airbridge.datastructures.UcusBagliListe;
+import airbridge.model.FlightStatus;
 import airbridge.model.KuyrukNode;
+import airbridge.model.Oturum;
 import airbridge.model.Pist;
 import airbridge.model.PistDurumu;
 import airbridge.model.UcusNode;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.function.IntConsumer;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -43,8 +44,8 @@ public final class KontrolKulesiEkrani {
             PistVeDiziler kule,
             PistKuyrugu kuyruk,
             UcusBagliListe ucusListesi,
-            List<String[]> olayGunlugu,
-            String aktifKullanici,
+            DinamikDizi<String[]> olayGunlugu,
+            Oturum oturum,
             boolean koyuTema,
             IntConsumer sayfaSec,
             Runnable temaDegistir,
@@ -68,8 +69,10 @@ public final class KontrolKulesiEkrani {
             pistSatiri.getChildren().add(kart);
         }
 
+        // Yatay kaydirma cubugu kartlarin altini ortmesin, kartlar dikeyde ezilmesin
+        pistSatiri.setPadding(new Insets(0, 0, 14, 0));
         ScrollPane pistScroll = seffafYatayScroll(pistSatiri);
-        pistScroll.setMinHeight(175);
+        pistScroll.setMinHeight(Region.USE_PREF_SIZE);
 
         // --- Bekleme Kuyrugu (FIFO) ---
         HBox dugumler = satir(10);
@@ -83,7 +86,8 @@ public final class KontrolKulesiEkrani {
             String rota = (u == null) ? "Kayıtlı uçuş"
                     : sehirKodu(u.kalkisYeri) + " → " + sehirKodu(u.varisYeri);
             String saat = (u == null) ? "--:--" : u.kalkisSaati;
-            boolean inisMi = g.islemTipi != null && g.islemTipi.toLowerCase().contains("ini");
+            // toLowerCase yerele gore yanlis sayardi; tip veri katmaninda KALKIS/INIS sabitidir
+            boolean inisMi = PistKuyrugu.INIS.equals(g.islemTipi);
             dugumler.getChildren().add(kuyrukDugum(
                     sira, g.ucusKodu, inisMi ? "İniş" : "Kalkış",
                     inisMi ? "inis" : "kalkis", rota, saat, sira == 1));
@@ -102,7 +106,7 @@ public final class KontrolKulesiEkrani {
 
         String ctaBaslik = (ilk == null)
                 ? "Kuyrukta bekleyen uçuş yok"
-                : "Sıradaki: " + ilk.ucusKodu + " · " + ilk.islemTipi;
+                : "Sıradaki: " + ilk.ucusKodu + " · " + (PistKuyrugu.INIS.equals(ilk.islemTipi) ? "İniş" : "Kalkış");
         String ctaAlt = (ilk == null)
                 ? "Aşağıdaki alandan kalkış veya iniş izni için uçuş ekleyebilirsiniz."
                 : (bosPistNo == -1
@@ -116,19 +120,32 @@ public final class KontrolKulesiEkrani {
             if (siradaki == null) return;
             int atanan = kule.siradakineIzinVer(kuyruk);
             if (atanan == -1) {
-                uyari("Pist Atanamadı", "Şu anda müsait pist bulunmuyor. Önce dolu bir pisti boşaltın veya yeni pist ekleyin.");
+                // pist varken -1: ucak zaten bir pistte ya da kod gecersiz, "pist yok" demek yanlis olur
+                int mevcutPist = kule.ucusunPistNo(siradaki.ucusKodu);
+                String mesaj;
+                if (kule.bosPistBul() == -1) {
+                    mesaj = "Şu anda müsait pist bulunmuyor. Önce dolu bir pisti boşaltın veya yeni pist ekleyin.";
+                } else if (mevcutPist != -1) {
+                    mesaj = siradaki.ucusKodu + " zaten Pist-" + mevcutPist + " üzerinde; önce o pisti boşaltın.";
+                } else {
+                    mesaj = siradaki.ucusKodu + " uçuşuna pist atanamadı; uçuş kodu geçersiz.";
+                }
+                uyari("Pist Atanamadı", mesaj);
             } else {
+                boolean inisMi = PistKuyrugu.INIS.equals(siradaki.islemTipi);
                 olayEkle(olayGunlugu, siradaki.ucusKodu + " Pist-" + atanan + "'e atandı",
-                        siradaki.islemTipi + " izni verildi", "mavi",
-                        siradaki.islemTipi.toLowerCase().contains("ini") ? Ikon.INIS : Ikon.KALKIS);
+                        (inisMi ? "İniş" : "Kalkış") + " izni verildi", "mavi",
+                        inisMi ? Ikon.INIS : Ikon.KALKIS);
                 ekraniYenile.run();
             }
         });
 
+        Label ctaAltLbl = lbl(ctaAlt, "kucuk-soluk");
+        ctaAltLbl.setWrapText(true);
         HBox cta = satir(14,
                 sinif(new StackPane(Ikon.of(Ikon.KALKIS, 22, "ikon-beyaz")), "cta-ikon"),
-                new VBox(3, lbl(ctaBaslik, "kalin", "cta-baslik"), lbl(ctaAlt, "kucuk-soluk")),
-                esnek(), izinVerBtn);
+                buyut(new VBox(3, lbl(ctaBaslik, "kalin", "cta-baslik"), ctaAltLbl)),
+                izinVerBtn);
         cta.getStyleClass().add("cta-kutu");
 
         // Kuyruga ekle satiri
@@ -146,11 +163,14 @@ public final class KontrolKulesiEkrani {
         }
 
         final String[] seciliIslem = {"Kalkış"};
+        // Secili islem her boyutta okunabilsin: segmentler daralip "..." olmaz
         HBox kalkisSeg = satir(6, Ikon.of(Ikon.KALKIS, 14), lbl("Kalkış"));
+        kalkisSeg.setMinWidth(Region.USE_PREF_SIZE);
         kalkisSeg.getStyleClass().addAll("segment-item", "segment-aktif");
         kalkisSeg.setCursor(Cursor.HAND);
 
         HBox inisSeg = satir(6, Ikon.of(Ikon.INIS, 14), lbl("İniş"));
+        inisSeg.setMinWidth(Region.USE_PREF_SIZE);
         inisSeg.getStyleClass().add("segment-item");
         inisSeg.setCursor(Cursor.HAND);
 
@@ -167,6 +187,7 @@ public final class KontrolKulesiEkrani {
 
         HBox segmentKutu = new HBox(2, kalkisSeg, inisSeg);
         segmentKutu.getStyleClass().add("segment");
+        segmentKutu.setMinWidth(Region.USE_PREF_SIZE);
         segmentKutu.setMaxWidth(Region.USE_PREF_SIZE);
 
         Button kuyrugaEkleBtn = btn("Ekle", Ikon.ARTI, "btn-ikincil");
@@ -181,13 +202,31 @@ public final class KontrolKulesiEkrani {
                 uyari("Zaten Kuyrukta", kod + " uçuşu zaten bekleme kuyruğunda.");
                 return;
             }
-            kuyruk.sirayaEkle(kod, seciliIslem[0]);
+            // pistteki ucak kuyruga girerse sirasi gelince pist verilemez (-1) ve kuyrugun basinda takilir
+            int mevcutPist = kule.ucusunPistNo(kod);
+            if (mevcutPist != -1) {
+                uyari("Zaten Pistte", kod + " zaten Pist-" + mevcutPist + " üzerinde.");
+                return;
+            }
+            UcusNode secilenUcus = ucusListesi.ucusBul(kod);
+            if (secilenUcus != null && secilenUcus.durum == FlightStatus.IPTAL) {
+                uyari("İptal Edilen Uçuş", kod + " iptal edildiği için kuyruğa eklenemez.");
+                return;
+            }
+            if (!kuyruk.sirayaEkle(kod, seciliIslem[0])) {
+                // "YOK" pist dosyasinda bos pist anlamina gelir, bu kodlu ucak kuyruga alinmaz
+                uyari("Kuyruğa Eklenemedi", kod.equalsIgnoreCase("YOK")
+                        ? "\"YOK\" kodu boş pist anlamına geldiği için bu uçuş kuyruğa alınamaz. Uçuşa başka bir kod verin."
+                        : kod + " kuyruğa eklenemedi; uçuş kodu veya işlem tipi geçersiz.");
+                return;
+            }
             olayEkle(olayGunlugu, kod + " kuyruğa eklendi",
                     seciliIslem[0] + " · " + kuyruk.ucakSayisi() + ". sırada", "gri", Ikon.ARTI);
             ekraniYenile.run();
         });
 
-        HBox ekleSatiri = satir(10, lbl("Kuyruğa ekle", "alan-etiket"), buyut(ucusSec), segmentKutu, kuyrugaEkleBtn);
+        // Etiket ustte: dar kartta secim kutusuna ve segmentlere yer kalsin
+        VBox ekleSatiri = formAlani("Kuyruğa ekle", satir(10, buyut(ucusSec), segmentKutu, kuyrugaEkleBtn));
 
         VBox kuyrukKart = kart(
                 kartBaslik("Bekleme Kuyruğu", "İlk gelen ilk hizmet alır (FIFO) · baş → son",
@@ -198,43 +237,60 @@ public final class KontrolKulesiEkrani {
 
         // --- Islem Gunlugu ---
         VBox gunlukListe = new VBox();
-        if (olayGunlugu.isEmpty()) {
-            gunlukListe.getChildren().add(lbl("Henüz kule işlemi yapılmadı. Pist veya kuyruk işlemleri burada canlı görünür.", "kucuk-soluk"));
+        if (olayGunlugu.boyut() == 0) {
+            gunlukListe.getChildren().add(sarili(lbl("Henüz kule işlemi yapılmadı. Pist veya kuyruk işlemleri burada canlı görünür.", "kucuk-soluk")));
         } else {
-            int limit = Math.min(8, olayGunlugu.size());
+            int limit = Math.min(8, olayGunlugu.boyut());
             for (int i = 0; i < limit; i++) {
-                String[] o = olayGunlugu.get(i);
+                // en yeni olay dizinin sonunda, sondan basa dogru gosterilir
+                String[] o = olayGunlugu.getir(olayGunlugu.boyut() - 1 - i);
                 StackPane ik = sinif(new StackPane(Ikon.of(o[4], 14)), "olay-ikon", "olay-" + o[3]);
                 HBox s = satir(12, genislik(lbl(o[0], "mono", "kucuk-soluk"), 42), ik,
-                        new VBox(1, lbl(o[1], "kucuk", "kalin"), lbl(o[2], "kucuk-soluk")));
+                        buyut(new VBox(1, sarili(lbl(o[1], "kucuk", "kalin")), sarili(lbl(o[2], "kucuk-soluk")))));
                 s.getStyleClass().add("olay-satir");
                 gunlukListe.getChildren().add(s);
             }
         }
         VBox gunlukKart = kart(kartBaslik("İşlem Günlüğü", "Canlı kule kayıtları"), gunlukListe);
         gunlukKart.setSpacing(10);
-        genislik(gunlukKart, 370);
+        // Sabit 370 yerine dar pencerede daralabilir
+        gunlukKart.setMinWidth(280);
+        gunlukKart.setPrefWidth(370);
+        gunlukKart.setMaxWidth(370);
+        // Kuyruk kartinin dogal genisligi tum dugumler kadar; kucuk tutulur ki gunluk gereksiz daralmasin
+        kuyrukKart.setPrefWidth(560);
 
         HBox alt = new HBox(20, kuyrukKart, gunlukKart);
         dikeyBuyut(alt);
+        // Kartlar kisa pencerede ezilmesin, sayfa kaydirmasi devreye girsin
+        alt.setMinHeight(Region.USE_PREF_SIZE);
 
         VBox icerik = new VBox(20, pistScroll, alt);
 
         // --- Ust aksiyonlar ---
         Button pistSilBtn = btn("Pist Sil", Ikon.SIL, "btn-ikincil");
         pistSilBtn.setOnAction(e -> {
-            List<String> secenekler = new ArrayList<>();
+            // Once sayilir, sonra diziye doldurulur (ek koleksiyon gerekmez)
+            int adet = 0;
             for (int i = 0; i < kule.pistSayisi(); i++) {
                 Pist p = kule.pistGetir(i);
                 if (p != null && p.durum != PistDurumu.DOLU) {
-                    secenekler.add(p.pistNo + " - " + p.pistKodu + " (" + p.durum.getLabel() + ")");
+                    adet++;
                 }
             }
-            if (secenekler.isEmpty()) {
+            if (adet == 0) {
                 uyari("Silinebilir Pist Yok", "Dolu pistler silinemez. Önce pisti boşaltın.");
                 return;
             }
-            ChoiceDialog<String> d = new ChoiceDialog<>(secenekler.get(0), secenekler);
+            String[] secenekler = new String[adet];
+            int j = 0;
+            for (int i = 0; i < kule.pistSayisi(); i++) {
+                Pist p = kule.pistGetir(i);
+                if (p != null && p.durum != PistDurumu.DOLU) {
+                    secenekler[j++] = p.pistNo + " - " + p.pistKodu + " (" + p.durum.getLabel() + ")";
+                }
+            }
+            ChoiceDialog<String> d = new ChoiceDialog<>(secenekler[0], secenekler);
             d.setTitle("Pist Sil");
             d.setHeaderText("Silmek istediğiniz pisti seçin");
             d.setContentText("Pist:");
@@ -257,7 +313,7 @@ public final class KontrolKulesiEkrani {
         String altBaslik = musait + " müsait · " + dolu + " dolu · " + bakimda + " bakımda · kuyrukta " + kuyruk.ucakSayisi() + " uçuş";
 
         return kabuk(2, ucusSayisiAl(ucusListesi), kuyruk.ucakSayisi(),
-                aktifKullanici, koyuTema, sayfaSec, temaDegistir, cikisYap,
+                oturum, koyuTema, sayfaSec, temaDegistir, cikisYap,
                 "Kontrol Kulesi", altBaslik, icerik, pistSilBtn, pistEkleBtn);
     }
 
@@ -265,7 +321,7 @@ public final class KontrolKulesiEkrani {
             Pist p,
             PistVeDiziler kule,
             UcusBagliListe ucusListesi,
-            List<String[]> olayGunlugu,
+            DinamikDizi<String[]> olayGunlugu,
             Runnable ekraniYenile) {
 
         String tur = switch (p.durum) {
@@ -327,8 +383,9 @@ public final class KontrolKulesiEkrani {
         if (p.durum == PistDurumu.DOLU) {
             UcusNode u = ucusListesi.ucusBul(p.aktifUcusKodu);
             bilgiAd = "Atanan uçuş";
+            //   bolunmez bosluk: dar kartta satir "TK2000 ·" ile "ESB → IST" arasinda kirilir, rota bolunmez
             bilgi = (u == null) ? p.aktifUcusKodu
-                    : p.aktifUcusKodu + " · " + sehirKodu(u.kalkisYeri) + " → " + sehirKodu(u.varisYeri);
+                    : p.aktifUcusKodu + " · " + sehirKodu(u.kalkisYeri) + " → " + sehirKodu(u.varisYeri);
             aksiyonBtn = btn("Pisti Boşalt", Ikon.ONAY, "btn-ikincil", "btn-kucuk");
             aksiyonBtn.setOnAction(e -> {
                 String eskiKod = p.aktifUcusKodu;
@@ -362,11 +419,20 @@ public final class KontrolKulesiEkrani {
             });
         }
 
-        VBox bilgiKutu = new VBox(2, lbl(bilgiAd, "kucuk-soluk"), lbl(bilgi, "kalin", "kucuk"));
-        HBox alt = satir(8, bilgiKutu, esnek(), aksiyonBtn);
+        // Dar kartta ucus kodu ve rota "..." ile kesilmesin: yazi alt satira gecer, buton daralmaz
+        VBox bilgiKutu = new VBox(2, lbl(bilgiAd, "kucuk-soluk"), sarili(lbl(bilgi, "kalin", "kucuk")));
+        aksiyonBtn.setMinWidth(Region.USE_PREF_SIZE);
+        HBox alt = satir(8, buyut(bilgiKutu), aksiyonBtn);
         VBox v = kart(ust, serit, alt);
         v.setSpacing(12);
         return v;
+    }
+
+    // Uzun yazi kesilmek yerine alt satira gecsin
+    private static Label sarili(Label l) {
+        l.setWrapText(true);
+        l.setMinHeight(Region.USE_PREF_SIZE);
+        return l;
     }
 
     private static VBox esik() {
@@ -411,9 +477,9 @@ public final class KontrolKulesiEkrani {
         return sp;
     }
 
-    private static void olayEkle(List<String[]> gunluk, String baslik, String alt, String renk, String ikon) {
+    private static void olayEkle(DinamikDizi<String[]> gunluk, String baslik, String alt, String renk, String ikon) {
         String saat = LocalTime.now().format(SAAT_FMT);
-        gunluk.add(0, new String[]{saat, baslik, alt, renk, ikon});
+        gunluk.ekle(new String[]{saat, baslik, alt, renk, ikon});
     }
 
     private static void uyari(String baslik, String mesaj) {

@@ -1,9 +1,12 @@
 package airbridge.fx;
 
 import airbridge.model.FlightStatus;
+import airbridge.model.Oturum;
 import airbridge.model.UcusNode;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.function.Function;
 import java.util.function.IntConsumer;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -13,12 +16,15 @@ import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.ComboBoxBase;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -29,6 +35,12 @@ import javafx.scene.shape.Circle;
 import javafx.util.StringConverter;
 
 public final class FxBilesen {
+    // STRICT: 31.02.2026 gibi tarihler sessizce 28.02'ye cevrilmesin (uuuu bu yuzden)
+    private static final DateTimeFormatter TARIH_FMT =
+            DateTimeFormatter.ofPattern("dd.MM.uuuu").withResolverStyle(ResolverStyle.STRICT);
+    // DatePicker'in getProperties() anahtari: odak kaybinda korunacak gecersiz metin
+    private static final String GECERSIZ_TARIH = "gecersizTarihMetni";
+
     private FxBilesen() {
     }
 
@@ -190,20 +202,79 @@ public final class FxBilesen {
 
     public static DatePicker tarih(LocalDate gun) {
         DatePicker d = new DatePicker(gun);
-        DateTimeFormatter f = DateTimeFormatter.ofPattern("dd.MM.yyyy");
         d.setConverter(new StringConverter<>() {
             @Override
             public String toString(LocalDate t) {
-                return t == null ? "" : f.format(t);
+                // Gecersiz metin varsa onu goster; yoksa odak kaybinda editor eski tarihe doner
+                Object gecersiz = d.getProperties().get(GECERSIZ_TARIH);
+                if (gecersiz != null) {
+                    return (String) gecersiz;
+                }
+                return t == null ? "" : TARIH_FMT.format(t);
             }
 
             @Override
             public LocalDate fromString(String s) {
-                return (s == null || s.isBlank()) ? LocalDate.now() : LocalDate.parse(s, f);
+                LocalDate okunan = metindenTarih(s);
+                tarihHatasiIsaretle(d, okunan == null ? (s == null ? "" : s) : null);
+                // Gecersizde hata firlatma ve degeri degistirme (null olursa skin metni siler);
+                // kaydi tarihOku durdurur
+                return okunan == null ? d.getValue() : okunan;
+            }
+        });
+        // takvimden yeni gun secilince kirmizi isaret kalkar
+        d.valueProperty().addListener((obs, eski, yeni) -> {
+            if (yeni != null) {
+                tarihHatasiIsaretle(d, null);
+            }
+        });
+        // Hatali alanda takvim acilinca degeri bosalt: eski gune tiklamak da degisiklik sayilsin
+        d.addEventHandler(ComboBoxBase.ON_SHOWING, e -> {
+            if (d.getProperties().get(GECERSIZ_TARIH) != null) {
+                d.setValue(null);
             }
         });
         d.setMaxWidth(Double.MAX_VALUE);
         return d;
+    }
+
+    // Kaydetmeden once cagrilir: editordeki metni okur (odak alandan cikmis da olabilir).
+    // Bos veya gecersizse alani kirmizi isaretler ve null doner (cagiran kaydi durdurur).
+    public static LocalDate tarihOku(DatePicker d) {
+        String metin = d.getEditor().getText();
+        LocalDate okunan = metindenTarih(metin);
+        if (okunan == null) {
+            tarihHatasiIsaretle(d, metin == null ? "" : metin);
+            return null;
+        }
+        tarihHatasiIsaretle(d, null);
+        d.setValue(okunan);
+        return okunan;
+    }
+
+    // Bos veya okunamayan metin (32.13.2026, 31.02.2027 gibi) null; bos metin bugun SAYILMAZ
+    private static LocalDate metindenTarih(String s) {
+        if (s == null || s.isBlank()) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(s.trim(), TARIH_FMT);
+        } catch (DateTimeParseException e) {
+            return null;
+        }
+    }
+
+    // gecersizMetin null ise hata yok; degilse metni saklar ve alani kirmizi yapar
+    private static void tarihHatasiIsaretle(DatePicker d, String gecersizMetin) {
+        if (gecersizMetin == null) {
+            d.getProperties().remove(GECERSIZ_TARIH);
+            d.getStyleClass().remove("alan-hata");
+            return;
+        }
+        d.getProperties().put(GECERSIZ_TARIH, gecersizMetin);
+        if (!d.getStyleClass().contains("alan-hata")) {
+            d.getStyleClass().add("alan-hata");
+        }
     }
 
     public static StackPane avatar(String harf, String renk, double boyut) {
@@ -318,7 +389,7 @@ public final class FxBilesen {
             int aktif,
             int ucusSayisi,
             int kuyrukSayisi,
-            String aktifKullanici,
+            Oturum oturum,
             boolean koyuTema,
             IntConsumer sayfaSec,
             Runnable temaDegistir,
@@ -350,27 +421,57 @@ public final class FxBilesen {
         temaBtn.setOnMouseClicked(e -> temaDegistir.run());
         menu.getChildren().add(temaBtn);
 
-        VBox durum = new VBox(6,
-                satir(8, sinif(new Circle(4), "canli-nokta"), lbl("Tüm veriler kaydedildi", "durum-baslik")),
-                lbl("ucuslar.abg · yolcular.abg", "durum-alt"));
+        // islem gunlugu kaydedilmez, metin yalniz kalici olanlari saysin
+        Label durumYazi = lbl("Uçuş, yolcu, pist ve kuyruk verileri kaydedilir", "durum-baslik");
+        durumYazi.setWrapText(true);
+        Label dosyalar = lbl("ucuslar.abg · yolcular.abg · tanimlar.abg · kuyruk.abg", "durum-alt");
+        dosyalar.setWrapText(true);
+        dosyalar.setMinHeight(Region.USE_PREF_SIZE);
+        VBox durum = new VBox(6, satir(8, sinif(new Circle(4), "canli-nokta"), durumYazi), dosyalar);
         durum.getStyleClass().add("durum-kart");
 
-        String harfler = (aktifKullanici != null && aktifKullanici.length() >= 2)
-                ? aktifKullanici.substring(0, 2).toUpperCase() : "OP";
-        StackPane av = avatar(harfler, "av-side", 34);
-        VBox kim = new VBox(1, lbl("Operatör", "kullanici-ad"),
-                lbl(aktifKullanici == null ? "admin@airbridge.com" : aktifKullanici, "kullanici-rol"));
-        Region cikisIkon = Ikon.of(Ikon.CIKIS, 18, "ikon-soluk");
-        cikisIkon.setCursor(Cursor.HAND);
-        cikisIkon.setOnMouseClicked(e -> cikisYap.run());
-
-        HBox kullanici = satir(10, av, kim, esnek(), cikisIkon);
-        kullanici.getStyleClass().add("kullanici-kart");
-
-        VBox v = new VBox(4, ust, menu, esnek(), durum, kullanici);
+        VBox v = new VBox(4, ust, menu, esnek(), durum, kullaniciKarti(oturum, cikisYap));
         v.setSpacing(10);
         v.getStyleClass().add("sidebar");
         return v;
+    }
+
+    // Giris yapan kisinin gercek adi ve e-postasi; tiklaninca profil penceresi acilir
+    private static HBox kullaniciKarti(Oturum oturum, Runnable cikisYap) {
+        String eposta = oturum == null ? "" : oturum.eposta;
+        // hesap satiri elle silinmisse ad bulunamaz: rol uydurmak yerine e-posta gosterilir
+        String ad = oturum == null || oturum.adSoyad == null ? eposta : oturum.adSoyad;
+        StackPane av = avatar(oturum == null ? "?" : oturum.basHarfler(), "av-side", 34);
+        av.setId("kullaniciAvatar");
+        Label adYazi = lbl(ad, "kullanici-ad");
+        adYazi.setId("kullaniciAd");
+        Label epostaYazi = lbl(eposta, "kullanici-eposta");
+        epostaYazi.setId("kullaniciEposta");
+        // uzun ad/e-posta kenar cubugunu genisletmesin, "..." ile kisalsin
+        VBox kim = new VBox(1, adYazi, epostaYazi);
+        kim.setMinWidth(0);
+        HBox.setHgrow(kim, Priority.ALWAYS);
+
+        Region cikisIkon = Ikon.of(Ikon.CIKIS, 18, "ikon-soluk");
+        cikisIkon.setCursor(Cursor.HAND);
+        cikisIkon.setAccessibleText("Çıkış yap");
+        Tooltip.install(cikisIkon, new Tooltip("Çıkış yap"));
+        cikisIkon.setOnMouseClicked(e -> {
+            e.consume(); // tiklama karta gecip profil penceresini acmasin
+            cikisYap.run();
+        });
+
+        HBox kullanici = satir(10, av, kim, cikisIkon);
+        kullanici.setId("kullaniciKart");
+        kullanici.getStyleClass().add("kullanici-kart");
+        kullanici.setCursor(Cursor.HAND);
+        Tooltip.install(kullanici, new Tooltip(ad + "\n" + eposta + "\nProfil ve şifre değiştirme için tıklayın"));
+        kullanici.setOnMouseClicked(e -> {
+            if (oturum != null) {
+                ProfilPenceresi.goster(oturum);
+            }
+        });
+        return kullanici;
     }
 
     private static HBox navItem(String ikon, String ad, String sayi, boolean aktif) {
@@ -409,7 +510,7 @@ public final class FxBilesen {
             int aktif,
             int ucusSayisi,
             int kuyrukSayisi,
-            String aktifKullanici,
+            Oturum oturum,
             boolean koyuTema,
             IntConsumer sayfaSec,
             Runnable temaDegistir,
@@ -419,9 +520,15 @@ public final class FxBilesen {
             Node icerik,
             Node... aksiyon) {
 
-        VBox merkez = new VBox(ustCubuk(baslik, alt, aksiyon), dikeyBuyut(sinif(icerik, "icerik")));
+        // Pencere kucukken icerik kesilmesin diye kaydirilir; kenar cubugu ve ust cubuk sabit kalir.
+        // fitToHeight: icerik sigiyorsa tablolar bos alani doldurmaya devam eder.
+        ScrollPane kaydirma = new ScrollPane(sinif(icerik, "icerik"));
+        kaydirma.setFitToWidth(true);
+        kaydirma.setFitToHeight(true);
+        kaydirma.getStyleClass().add("sayfa-kaydirma");
+        VBox merkez = new VBox(ustCubuk(baslik, alt, aksiyon), dikeyBuyut(kaydirma));
         BorderPane bp = new BorderPane(merkez);
-        bp.setLeft(kenarCubugu(aktif, ucusSayisi, kuyrukSayisi, aktifKullanici, koyuTema, sayfaSec, temaDegistir, cikisYap));
+        bp.setLeft(kenarCubugu(aktif, ucusSayisi, kuyrukSayisi, oturum, koyuTema, sayfaSec, temaDegistir, cikisYap));
         bp.getStyleClass().add("uygulama");
         if (koyuTema) {
             bp.getStyleClass().add("dark");

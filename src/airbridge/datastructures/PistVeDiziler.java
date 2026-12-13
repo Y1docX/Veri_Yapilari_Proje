@@ -7,6 +7,7 @@ import airbridge.model.PistDurumu;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
 
 // Proje formundaki dinamik diziler (DinamikDizi) ve pist yonetimi
 public class PistVeDiziler {
@@ -24,6 +25,11 @@ public class PistVeDiziler {
 
     private String dosyaYolu; // null ise degisiklikler sadece bellekte kalir
 
+    // islenemeyen satirlar silinmesin diye ham halleriyle tutulur, her kayitta sona yazilir
+    private DinamikDizi<String> korunanSatirlar = new DinamikDizi<>();
+    // son yuklemede okunamayan dosyanin adi, sorun yoksa null (uyari mesaji icin)
+    private String okunamayanDosya;
+
     public PistVeDiziler(int pistSayisi) {
         // pistleri Pist-1, Pist-2 ... seklinde olustur
         for (int i = 0; i < pistSayisi; i++) {
@@ -34,12 +40,15 @@ public class PistVeDiziler {
     // tanimlari ve pistleri dosyadan okur, sonraki her degisiklik ayni dosyaya kaydedilir
     public void dosyadanYukle(String dosyaYolu) {
         Path dosya = Path.of(dosyaYolu);
+        okunamayanDosya = null;
 
         if (Files.exists(dosya)) {
             try {
-                satirlariIsle(Files.readString(dosya).split("\n"));
+                satirlariIsle(Files.readString(dosya));
             } catch (IOException e) {
                 System.out.println("Tanim dosyasi okuma hatasi: " + e.getMessage());
+                okunamayanDosya = String.valueOf(dosya.getFileName());
+                this.dosyaYolu = null; // onceki yuklemeden kalan yol da kapatilir
                 // okunamayan dosyaya kayit acilirsa ilk degisiklikte icindeki veri ezilir
                 return;
             }
@@ -52,16 +61,26 @@ public class PistVeDiziler {
         }
     }
 
-    // her satir "TUR;deger" bicimindedir, bozuk satirlar atlanir
-    private void satirlariIsle(String[] satirlar) {
+    // her satir "TUR;deger" bicimindedir, islenemeyen satirlar silinmeden korunur
+    private void satirlariIsle(String icerik) {
         // dosya okunduysa pistler oradan gelir, constructor'in actiklari birakilir
         pistler = new DinamikDizi<>();
         sonPistNo = 0;
+        korunanSatirlar = new DinamikDizi<>();
 
-        for (String satir : satirlar) {
+        if (icerik.startsWith("\uFEFF")) {
+            icerik = icerik.substring(1); // BOM soyulur
+        }
+
+        for (String satir : icerik.split("\\R")) {
+            if (satir.trim().isEmpty()) {
+                continue;
+            }
+
             // ucus kodu son alan, icinde ; olsa da bolunmesin diye en fazla 4 parca
             String[] parca = satir.trim().split(";", 4);
             if (parca.length < 2) {
+                korunanSatirlar.ekle(satir);
                 continue;
             }
 
@@ -72,17 +91,30 @@ public class PistVeDiziler {
                 case "SAAT" -> benzersizEkle(saatler, parca[1]);
                 case "PIST" -> {
                     Pist pist = pistOku(parca);
-                    // ayni numara dosyada iki kez varsa ilki gecerli, ikincisi atlanir
+                    // ayni numara dosyada iki kez varsa ilki gecerli, ikincisi korunur
                     if (pist != null && pistIndeksiBul(pist.pistNo) == -1) {
                         pistler.ekle(pist);
-                        // yeni pist numarasi dosyadaki en buyuk numaradan devam etsin
-                        if (pist.pistNo > sonPistNo) {
-                            sonPistNo = pist.pistNo;
-                        }
+                    } else {
+                        korunanSatirlar.ekle(satir);
+                    }
+                    // yeni pist numarasi dosyadaki en buyuk numaradan devam etsin,
+                    // korunan bozuk satirin numarasi da sayilir ki ayni numara yeniden verilmesin
+                    int okunanNo = pistNoOku(parca);
+                    if (okunanNo > sonPistNo) {
+                        sonPistNo = okunanNo;
                     }
                 }
-                default -> { } // taninmayan satir atlanir
+                default -> korunanSatirlar.ekle(satir); // bilinmeyen tur silinmez
             }
+        }
+    }
+
+    // bozuk satirda bile pist numarasi okunabiliyorsa verir, okunamazsa 0
+    private int pistNoOku(String[] parca) {
+        try {
+            return Integer.parseInt(parca[1].trim());
+        } catch (NumberFormatException e) {
+            return 0;
         }
     }
 
@@ -93,9 +125,10 @@ public class PistVeDiziler {
         }
 
         try {
-            int pistNo = Integer.parseInt(parca[1]);
+            int pistNo = Integer.parseInt(parca[1].trim());
             Pist pist = new Pist(pistNo, "Pist-" + pistNo);
-            pist.durum = PistDurumu.valueOf(parca[2]);
+            // buyuk/kucuk harf farksiz okunur, Locale.ROOT Turkce yerelde i/I sorununu onler
+            pist.durum = PistDurumu.valueOf(parca[2].trim().toUpperCase(Locale.ROOT));
             pist.aktifUcusKodu = parca[3];
             return pist;
         } catch (IllegalArgumentException e) {
@@ -120,6 +153,9 @@ public class PistVeDiziler {
             icerik.append("PIST;").append(pist.pistNo).append(";")
                     .append(pist.durum.name()).append(";")
                     .append(pist.aktifUcusKodu).append("\n");
+        }
+        for (int i = 0; i < korunanSatirlar.boyut(); i++) {
+            icerik.append(korunanSatirlar.getir(i)).append("\n");
         }
 
         DosyaYoneticisi.dosyayiYenidenYaz(dosyaYolu, icerik.toString());
@@ -187,6 +223,33 @@ public class PistVeDiziler {
         return true;
     }
 
+    // dosyada islenemedigi icin ham haliyle korunan satir sayisi
+    public int bozukSatirSayisi() {
+        return korunanSatirlar.boyut();
+    }
+
+    // null = dosya sorunsuz; arayuz acilista bu uyariyi gosterir
+    public String dosyaHatasi() {
+        if (okunamayanDosya == null) {
+            return null;
+        }
+        return okunamayanDosya + " okunamadi (UTF-8 degil ya da erisilemiyor). Dosya korunuyor, degisiklik kaydedilmez.";
+    }
+
+    // ucusun yazili oldugu ilk dolu pistin numarasi, hicbir pistte degilse -1
+    public int ucusunPistNo(String ucusKodu) {
+        if (ucusKodu == null) {
+            return -1;
+        }
+        for (int i = 0; i < pistler.boyut(); i++) {
+            Pist pist = pistler.getir(i);
+            if (pist.durum == PistDurumu.DOLU && pist.aktifUcusKodu.equals(ucusKodu)) {
+                return pist.pistNo;
+            }
+        }
+        return -1;
+    }
+
     public int pistSayisi() {
         return pistler.boyut();
     }
@@ -225,18 +288,33 @@ public class PistVeDiziler {
         }
 
         Pist pist = pistler.getir(indeks);
-        // bakimdaki pist dolu yapilamaz, sadece musait yapilarak bakimdan cikarilir
-        if (pist.durum == PistDurumu.BAKIMDA && !yeniDurum) {
-            return false;
-        }
-
         if (yeniDurum) {
             pist.durum = PistDurumu.MUSAIT;
             pist.aktifUcusKodu = "YOK"; // pist bossa uzerinde ucus kalmaz
-        } else {
-            pist.durum = PistDurumu.DOLU;
-            pist.aktifUcusKodu = ucusKodu;
+            kaydet();
+            return true;
         }
+
+        // bakimdaki pist dolu yapilamaz, sadece musait yapilarak bakimdan cikarilir
+        if (pist.durum == PistDurumu.BAKIMDA) {
+            return false;
+        }
+        // dolu pistteki ucagin kodu ezilmesin, once bosaltilmali
+        if (pist.durum == PistDurumu.DOLU) {
+            return false;
+        }
+        // kod bos, YOK veya ; / satir sonu iceriyorsa dosya satiri bozulur
+        if (ucusKodu == null || ucusKodu.trim().isEmpty() || ucusKodu.trim().equalsIgnoreCase("YOK")
+                || ucusKodu.contains(";") || ucusKodu.contains("\n") || ucusKodu.contains("\r")) {
+            return false;
+        }
+        // ayni ucak iki piste yazilmaz; silinince pistlerden biri dolu kalirdi
+        if (ucusunPistNo(ucusKodu.trim()) != -1) {
+            return false;
+        }
+
+        pist.durum = PistDurumu.DOLU;
+        pist.aktifUcusKodu = ucusKodu.trim();
         kaydet();
         return true;
     }
@@ -258,18 +336,48 @@ public class PistVeDiziler {
             return -1; // atanacak pist yok, ucak beklemeli
         }
 
-        pistDurumuDegistir(bosPist, false, ucusKodu);
+        // kod gecersizse atama olmaz, pist numarasi donmez
+        if (!pistDurumuDegistir(bosPist, false, ucusKodu)) {
+            return -1;
+        }
         return bosPist;
     }
 
     // kuyrugun basindaki ucaga bos pist verir, ikisi de yoksa -1
     public int siradakineIzinVer(PistKuyrugu kuyruk) {
-        if (kuyruk.siradakiUcus() == null || bosPistBul() == -1) {
+        if (kuyruk == null) {
+            return -1;
+        }
+
+        KuyrukNode ucak = kuyruk.siradakiUcus();
+        if (ucak == null || bosPistBul() == -1) {
             return -1; // pist yoksa ucak kuyruktan cikarilmaz
         }
 
-        KuyrukNode ucak = kuyruk.siradanCikar();
-        return ucusaPistAta(ucak.ucusKodu);
+        // ucak yalniz atama basariliysa kuyruktan cikar, yoksa kaybolurdu
+        int pistNo = ucusaPistAta(ucak.ucusKodu);
+        if (pistNo != -1) {
+            kuyruk.siradanCikar();
+        }
+        return pistNo;
+    }
+
+    // silinen ucus pistte dolu kalmasin diye o ucusa ait pisti musait yapar.
+    // Eski dosyada ayni ucus birden fazla piste yazilmis olabilir, hepsi bosaltilir; true = en az biri.
+    public boolean ucusPistiniBosalt(String ucusKodu) {
+        boolean bosaltildi = false;
+        for (int i = 0; i < pistler.boyut(); i++) {
+            Pist pist = pistler.getir(i);
+            if (pist.durum == PistDurumu.DOLU && pist.aktifUcusKodu.equals(ucusKodu)) {
+                pist.durum = PistDurumu.MUSAIT;
+                pist.aktifUcusKodu = "YOK";
+                bosaltildi = true;
+            }
+        }
+        if (bosaltildi) {
+            kaydet(); // dosya bir kez yazilir
+        }
+        return bosaltildi;
     }
 
     // pisti bakima alir, uzerindeki ucus varsa kaldirir

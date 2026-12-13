@@ -1,4 +1,4 @@
-﻿package airbridge.fx;
+package airbridge.fx;
 
 import javafx.scene.layout.Region;
 import javafx.scene.shape.SVGPath;

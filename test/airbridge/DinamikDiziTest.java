@@ -5,9 +5,11 @@ import airbridge.datastructures.DinamikDizi;
 // DinamikDizi'yi elle kontrol eden basit test (kutuphane kullanmadan)
 // Calistirma: javac -d out -sourcepath src test/airbridge/DinamikDiziTest.java && java -cp out airbridge.DinamikDiziTest
 public class DinamikDiziTest {
+    static int toplam = 0;
     static int hataSayisi = 0;
 
     static void kontrol(String ad, boolean sonuc) {
+        toplam++;
         System.out.println((sonuc ? "GECTI  " : "KALDI  ") + ad);
         if (!sonuc) {
             hataSayisi++;
@@ -41,6 +43,10 @@ public class DinamikDiziTest {
         dizi.ekle(999);
         kontrol("silmeden sonra ekleme calismali", dizi.getir(9) == 999 && dizi.boyut() == 10);
 
-        System.out.println(hataSayisi == 0 ? "\nTum testler gecti." : "\nHata sayisi: " + hataSayisi);
+        System.out.println("\nToplam: " + toplam + ", gecen: " + (toplam - hataSayisi) + ", kalan: " + hataSayisi);
+        System.out.println(hataSayisi == 0 ? "Tum testler gecti." : "Hata sayisi: " + hataSayisi);
+        if (hataSayisi > 0) {
+            System.exit(1);
+        }
     }
 }

@@ -2,19 +2,16 @@ package airbridge.fx;
 
 import static airbridge.fx.FxBilesen.*;
 
+import airbridge.UcusKurallari;
+import airbridge.datastructures.DinamikDizi;
 import airbridge.datastructures.PistVeDiziler;
 import airbridge.datastructures.UcusAgaci;
 import airbridge.datastructures.UcusBagliListe;
 import airbridge.datastructures.UcusHashTable;
 import airbridge.model.AgacNode;
+import airbridge.model.Oturum;
 import airbridge.model.UcusNode;
-import java.util.ArrayList;
-import java.util.IdentityHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
 import java.util.function.IntConsumer;
 import javafx.geometry.Pos;
 import javafx.scene.Group;
@@ -24,6 +21,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
@@ -37,21 +35,41 @@ public final class SorgulamaEkrani {
     private SorgulamaEkrani() {
     }
 
+    // BST cizimi icin bir dugumun derinligi (satir) ve in-order sirasi (sutun)
+    private static class DugumYeri {
+        AgacNode dugum;
+        int derinlik;
+        int sira;
+
+        DugumYeri(AgacNode dugum, int derinlik, int sira) {
+            this.dugum = dugum;
+            this.derinlik = derinlik;
+            this.sira = sira;
+        }
+    }
+
     public static Parent olustur(
             UcusBagliListe ucusListesi,
             UcusHashTable ucusHashTablosu,
             PistVeDiziler kule,
             int kuyrukSayisi,
-            String aktifKullanici,
+            Oturum oturum,
             boolean koyuTema,
             IntConsumer sayfaSec,
             Runnable temaDegistir,
             Runnable cikisYap) {
 
-        List<UcusNode> tumUcuslar = new ArrayList<>();
+        // once say, sonra diziye doldur (bagli listedeki sira korunur)
+        int ucusSayisi = 0;
         UcusNode g = ucusListesi.getHead();
         while (g != null) {
-            tumUcuslar.add(g);
+            ucusSayisi++;
+            g = g.next;
+        }
+        UcusNode[] tumUcuslar = new UcusNode[ucusSayisi];
+        g = ucusListesi.getHead();
+        for (int i = 0; i < ucusSayisi; i++) {
+            tumUcuslar[i] = g;
             g = g.next;
         }
 
@@ -70,31 +88,37 @@ public final class SorgulamaEkrani {
         Button tumUcuslarBtn = btn("Uçuş Listesi", Ikon.SIRALA, "btn-ikincil");
         tumUcuslarBtn.setOnAction(e -> sayfaSec.accept(1));
 
-        return kabuk(4, tumUcuslar.size(), kuyrukSayisi,
-                aktifKullanici, koyuTema, sayfaSec, temaDegistir, cikisYap,
+        return kabuk(4, tumUcuslar.length, kuyrukSayisi,
+                oturum, koyuTema, sayfaSec, temaDegistir, cikisYap,
                 "Sorgulama & Sıralama", "Hash tablosu, ikili arama ağacı ve rota filtresi",
                 icerik, tumUcuslarBtn);
     }
 
-    private static int hashHesapla(String kod, int kova) {
-        int toplam = 0;
-        for (int i = 0; i < kod.length(); i++) {
-            toplam = (toplam * 31 + kod.charAt(i)) % kova;
+    // zincirdeki kodun 0'dan baslayan sirasi, yoksa -1 (dogrusal arama)
+    private static int zincirdeSira(String[] zincir, String kod) {
+        for (int i = 0; i < zincir.length; i++) {
+            if (zincir[i].equals(kod)) {
+                return i;
+            }
         }
-        return toplam;
+        return -1;
     }
 
-    private static VBox hashKarti(List<UcusNode> ucuslar, UcusHashTable tablo) {
-        int kovaSayisi = Math.max(8, tablo.kovaSayisi());
-        List<List<String>> kovalar = new ArrayList<>();
-        for (int i = 0; i < kovaSayisi; i++) {
-            kovalar.add(new ArrayList<>());
+    // kodun gercek tablodaki kovasi, yoksa -1. Hash fonksiyonu ekranda kopyalanmaz,
+    // kovalar tablonun kendisinden okunur (yeniden boyutlanma sonrasi da dogru kalir)
+    private static int kovaBul(UcusHashTable tablo, String kod) {
+        for (int i = 0; i < tablo.kovaSayisi(); i++) {
+            if (zincirdeSira(tablo.zincirKodlari(i), kod) != -1) {
+                return i;
+            }
         }
-        for (UcusNode u : ucuslar) {
-            kovalar.get(hashHesapla(u.ucusKodu, kovaSayisi)).add(0, u.ucusKodu);
-        }
+        return -1;
+    }
 
-        TextField aramaTf = new TextField(ucuslar.isEmpty() ? "" : ucuslar.get(0).ucusKodu);
+    private static VBox hashKarti(UcusNode[] ucuslar, UcusHashTable tablo) {
+        int kovaSayisi = tablo.kovaSayisi();
+
+        TextField aramaTf = new TextField(ucuslar.length == 0 ? "" : ucuslar[0].ucusKodu);
         aramaTf.setPromptText("Uçuş kodu (örn. TK2026)");
         Button araBtn = btn("Ara", Ikon.ARA, "btn-ana");
         HBox aramaSatiri = satir(10, buyut(alan(Ikon.DIYEZ, aramaTf)), araBtn);
@@ -107,8 +131,8 @@ public final class SorgulamaEkrani {
             kovaKapsayici.getChildren().clear();
 
             String aranan = aramaTf.getText() == null ? "" : aramaTf.getText().trim().toUpperCase(Locale.ROOT);
-            int hedef = aranan.isEmpty() ? -1 : hashHesapla(aranan, kovaSayisi);
             UcusNode bulunan = aranan.isEmpty() ? null : tablo.ara(aranan);
+            int hedef = bulunan == null ? -1 : kovaBul(tablo, bulunan.ucusKodu);
 
             if (bulunan != null) {
                 HBox sonuc = satir(12, havayoluRozeti(bulunan, 36),
@@ -119,14 +143,14 @@ public final class SorgulamaEkrani {
                 sonuc.getStyleClass().add("sonuc-kutu");
                 sonucKapsayici.getChildren().add(sonuc);
 
-                int karsilastirma = Math.max(1, kovalar.get(hedef).indexOf(bulunan.ucusKodu) + 1);
+                int karsilastirma = Math.max(1, zincirdeSira(tablo.zincirKodlari(hedef), bulunan.ucusKodu) + 1);
                 HBox hesap = satir(8, Ikon.of(Ikon.BILGI, 14, "ikon-mavi"),
                         lbl("hash(\"" + aranan + "\") % " + kovaSayisi + " = " + hedef
                                 + "  ·  " + karsilastirma + " karşılaştırma", "mono", "kucuk"));
                 sonucKapsayici.getChildren().add(hesap);
             } else if (!aranan.isEmpty()) {
                 HBox bulunamadi = satir(8, Ikon.of(Ikon.HATA, 14, "ikon-hata"),
-                        lbl("\"" + aranan + "\" hash tablosunda bulunamadı (kova " + hedef + ").", "alan-hata-yazi"));
+                        lbl("\"" + aranan + "\" hash tablosunda bulunamadı.", "alan-hata-yazi"));
                 sonucKapsayici.getChildren().add(bulunamadi);
             } else {
                 sonucKapsayici.getChildren().add(lbl("Aramak için bir uçuş kodu yazın.", "kucuk-soluk"));
@@ -139,17 +163,18 @@ public final class SorgulamaEkrani {
             for (int i = 0; i < kovaSayisi; i++) {
                 HBox satirK = satir(6, lbl(String.format("%02d", i), "kova-no",
                         i == hedef ? "kova-no-hedef" : "kova-no-x"));
-                if (kovalar.get(i).isEmpty()) {
+                // gercek zincir sirasi: tablo yeni kaydi basa ekler
+                String[] zincir = tablo.zincirKodlari(i);
+                if (zincir.length == 0) {
                     satirK.getChildren().add(lbl("∅", "kova-bos"));
                 } else {
-                    boolean ilk = true;
-                    for (String kod : kovalar.get(i)) {
-                        if (!ilk) {
+                    for (int j = 0; j < zincir.length; j++) {
+                        String kod = zincir[j];
+                        if (j > 0) {
                             satirK.getChildren().add(lbl("→", "kova-ok"));
                         }
                         satirK.getChildren().add(lbl(kod, "kova-dugum",
                                 kod.equals(aranan) ? "kova-dugum-hedef" : "kova-dugum-x"));
-                        ilk = false;
                     }
                 }
                 satirK.getStyleClass().add("kova-satir");
@@ -168,6 +193,8 @@ public final class SorgulamaEkrani {
             kovaScroll.setFitToWidth(true);
             kovaScroll.setStyle("-fx-background-color: transparent; -fx-background: transparent; -fx-padding: 0;");
             kovaScroll.setPrefViewportHeight(225);
+            // kisa pencerede (1180x712) alan 3 satira iniyordu; en az ~6 kova gorunsun, gerekirse sayfa kayar
+            kovaScroll.setMinHeight(160);
             kovaKapsayici.getChildren().add(kovaScroll);
         };
 
@@ -188,7 +215,7 @@ public final class SorgulamaEkrani {
         return v;
     }
 
-    private static VBox bstKarti(List<UcusNode> ucuslar) {
+    private static VBox bstKarti(UcusNode[] ucuslar) {
         UcusAgaci agacVeri = new UcusAgaci();
         for (UcusNode u : ucuslar) {
             agacVeri.ekle(u);
@@ -199,19 +226,19 @@ public final class SorgulamaEkrani {
             StackPane bos = new StackPane(lbl("BST oluşturmak için önce en az bir uçuş ekleyin.", "kucuk-soluk"));
             bos.getStyleClass().add("agac-kutu");
             dikeyBuyut(bos);
-            return kart(kartBaslik("İkili Arama Ağacı (BST)", "Kalkış saatine göre · 0 düğüm"), bos);
+            return kart(kartBaslik("İkili Arama Ağacı (BST)", "Tarih ve kalkış saatine göre · 0 düğüm"), bos);
         }
 
-        List<AgacNode> sirali = new ArrayList<>();
-        Map<AgacNode, Integer> derinlikMap = new IdentityHashMap<>();
-        Map<AgacNode, Integer> siraMap = new IdentityHashMap<>();
-        inorderTopla(kok, 0, sirali, derinlikMap);
-        for (int i = 0; i < sirali.size(); i++) {
-            siraMap.put(sirali.get(i), i);
-        }
+        // in-order sirada her dugum + derinligi + sirasi; konumlar buradan okunur
+        DinamikDizi<DugumYeri> sirali = new DinamikDizi<>();
+        inorderTopla(kok, 0, sirali);
 
-        int yukseklik = derinlikMap.values().stream().mapToInt(Integer::intValue).max().orElse(0) + 1;
-        int n = sirali.size();
+        int enDerin = 0;
+        for (int i = 0; i < sirali.boyut(); i++) {
+            enDerin = Math.max(enDerin, sirali.getir(i).derinlik);
+        }
+        int yukseklik = enDerin + 1;
+        int n = sirali.boyut();
         int dengeliYukseklik = (int) Math.floor(Math.log(n) / Math.log(2)) + 1;
 
         double nodeW = 64;
@@ -228,14 +255,17 @@ public final class SorgulamaEkrani {
         Group kenarlar = new Group();
         Group dugumler = new Group();
 
-        for (AgacNode d : sirali) {
-            double x = (n == 1) ? (gen - nodeW) / 2 : 10 + siraMap.get(d) * dx;
-            double y = 8 + derinlikMap.get(d) * dy;
+        for (int i = 0; i < sirali.boyut(); i++) {
+            DugumYeri yer = sirali.getir(i);
+            AgacNode d = yer.dugum;
+            double x = (n == 1) ? (gen - nodeW) / 2 : 10 + yer.sira * dx;
+            double y = 8 + yer.derinlik * dy;
 
             for (AgacNode c : new AgacNode[]{d.sol, d.sag}) {
                 if (c != null) {
-                    double cx = (n == 1) ? (gen - nodeW) / 2 : 10 + siraMap.get(c) * dx;
-                    double cy = 8 + derinlikMap.get(c) * dy;
+                    DugumYeri cYer = yerBul(sirali, c);
+                    double cx = (n == 1) ? (gen - nodeW) / 2 : 10 + cYer.sira * dx;
+                    double cy = 8 + cYer.derinlik * dy;
                     Line l = new Line(x + nodeW / 2, y + nodeH / 2, cx + nodeW / 2, cy + nodeH / 2);
                     l.getStyleClass().add("agac-kenar");
                     kenarlar.getChildren().add(l);
@@ -252,15 +282,17 @@ public final class SorgulamaEkrani {
             kutu.setMinSize(nodeW, nodeH);
             kutu.setMaxSize(nodeW, nodeH);
             kutu.relocate(x, y);
+            // kutuya yalniz saat + kod sigar; tarih ustune gelince gorunur
+            Tooltip.install(kutu, new Tooltip(d.ucus.tarih));
 
-            StackPane no = sinif(new StackPane(lbl(String.valueOf(siraMap.get(d) + 1))), "agac-sira");
+            StackPane no = sinif(new StackPane(lbl(String.valueOf(yer.sira + 1))), "agac-sira");
             no.relocate(x + nodeW - 10, y - 6);
             dugumler.getChildren().addAll(kutu, no);
         }
 
         agac.getChildren().addAll(kenarlar, dugumler);
 
-        double kokX = (n == 1) ? (gen - nodeW) / 2 : 10 + siraMap.get(kok) * dx;
+        double kokX = (n == 1) ? (gen - nodeW) / 2 : 10 + yerBul(sirali, kok).sira * dx;
         Label kokEtiket = lbl("kök", "agac-not");
         kokEtiket.relocate(kokX + nodeW + 6, 16);
         agac.getChildren().add(kokEtiket);
@@ -273,11 +305,12 @@ public final class SorgulamaEkrani {
         dikeyBuyut(agacScroll);
 
         HBox inorderSatir = satir(4);
-        for (int i = 0; i < sirali.size(); i++) {
+        for (int i = 0; i < sirali.boyut(); i++) {
             if (i > 0) {
                 inorderSatir.getChildren().add(lbl("›", "kova-ok"));
             }
-            inorderSatir.getChildren().add(lbl(sirali.get(i).ucus.kalkisSaati + " (" + sirali.get(i).ucus.ucusKodu + ")", "inorder-cip"));
+            UcusNode u = sirali.getir(i).dugum.ucus;
+            inorderSatir.getChildren().add(lbl(kisaTarih(u.tarih) + " " + u.kalkisSaati + " (" + u.ucusKodu + ")", "inorder-cip"));
         }
         ScrollPane inorderScroll = new ScrollPane(inorderSatir);
         inorderScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
@@ -286,11 +319,11 @@ public final class SorgulamaEkrani {
         inorderScroll.setMinHeight(34);
 
         VBox inorderKutu = new VBox(6,
-                lbl("IN-ORDER GEZİNME  (sol → kök → sağ)  =  SAATE GÖRE SIRALI LİSTE", "dugum-etiket"),
+                lbl("IN-ORDER GEZİNME  (sol → kök → sağ)  =  ZAMANA GÖRE SIRALI LİSTE", "dugum-etiket"),
                 inorderScroll);
 
         VBox v = kart(
-                kartBaslik("İkili Arama Ağacı (BST)", "Kalkış saatine göre · " + n + " düğüm",
+                kartBaslik("İkili Arama Ağacı (BST)", "Tarih ve kalkış saatine göre · " + n + " düğüm",
                         rozet("Yükseklik " + yukseklik + " / optimal " + dengeliYukseklik,
                                 yukseklik > dengeliYukseklik + 1 ? "uyari" : "iyi")),
                 agacScroll, inorderKutu);
@@ -298,23 +331,52 @@ public final class SorgulamaEkrani {
         return v;
     }
 
-    private static void inorderTopla(AgacNode d, int der, List<AgacNode> liste, Map<AgacNode, Integer> derinlik) {
-        if (d == null) return;
-        derinlik.put(d, der);
-        inorderTopla(d.sol, der + 1, liste, derinlik);
-        liste.add(d);
-        inorderTopla(d.sag, der + 1, liste, derinlik);
+    // "08.12.2026" -> "08.12"; bozuk tarih (yuklemede tolere edilir) "--.--" gorunur
+    private static String kisaTarih(String tarih) {
+        String t = UcusKurallari.tarihNormalle(tarih);
+        return t == null ? "--.--" : t.substring(0, 5);
     }
 
-    private static VBox rotaKarti(List<UcusNode> ucuslar, PistVeDiziler kule) {
-        Set<String> sehirSet = new LinkedHashSet<>();
-        sehirSet.add("Tüm şehirler");
-        for (String s : kule.getSehirler()) sehirSet.add(s);
-        for (UcusNode u : ucuslar) {
-            if (u.kalkisYeri != null) sehirSet.add(u.kalkisYeri);
-            if (u.varisYeri != null) sehirSet.add(u.varisYeri);
+    // in-order gezinme: sol -> kok -> sag; listeye eklenme sirasi = dugumun sutun sirasi
+    private static void inorderTopla(AgacNode d, int der, DinamikDizi<DugumYeri> liste) {
+        if (d == null) return;
+        inorderTopla(d.sol, der + 1, liste);
+        liste.ekle(new DugumYeri(d, der, liste.boyut()));
+        inorderTopla(d.sag, der + 1, liste);
+    }
+
+    // dugumun yerini dogrusal arar; ayni icerikli iki dugum karismasin diye == ile (referans)
+    private static DugumYeri yerBul(DinamikDizi<DugumYeri> liste, AgacNode d) {
+        for (int i = 0; i < liste.boyut(); i++) {
+            if (liste.getir(i).dugum == d) {
+                return liste.getir(i);
+            }
         }
-        String[] secenekler = sehirSet.toArray(new String[0]);
+        return null;
+    }
+
+    // ekleme sirasini koruyarak tekrarsiz ekler (secenek listesi kisa, dogrusal arama yeter)
+    private static void tekrarsizEkle(DinamikDizi<String> liste, String deger) {
+        for (int i = 0; i < liste.boyut(); i++) {
+            if (liste.getir(i).equals(deger)) {
+                return;
+            }
+        }
+        liste.ekle(deger);
+    }
+
+    private static VBox rotaKarti(UcusNode[] ucuslar, PistVeDiziler kule) {
+        DinamikDizi<String> sehirler = new DinamikDizi<>();
+        tekrarsizEkle(sehirler, "Tüm şehirler");
+        for (String s : kule.getSehirler()) tekrarsizEkle(sehirler, s);
+        for (UcusNode u : ucuslar) {
+            if (u.kalkisYeri != null) tekrarsizEkle(sehirler, u.kalkisYeri);
+            if (u.varisYeri != null) tekrarsizEkle(sehirler, u.varisYeri);
+        }
+        String[] secenekler = new String[sehirler.boyut()];
+        for (int i = 0; i < secenekler.length; i++) {
+            secenekler[i] = sehirler.getir(i);
+        }
 
         ComboBox<String> kalkisCb = secim(secenekler);
         ComboBox<String> varisCb = secim(secenekler);
@@ -370,12 +432,20 @@ public final class SorgulamaEkrani {
         araBtn.setOnAction(e -> rotaAra.run());
         rotaAra.run();
 
+        // dar pencerede alan etiketleri kesilmesin; sagdaki ipucu yazisi iki satira iner
+        Label kalkisLbl = lbl("Kalkış", "alan-etiket");
+        kalkisLbl.setMinWidth(Region.USE_PREF_SIZE);
+        Label varisLbl = lbl("Varış", "alan-etiket");
+        varisLbl.setMinWidth(Region.USE_PREF_SIZE);
+        Label ipucuLbl = lbl("Büyük/küçük harf duyarsız eşleşme", "kucuk-soluk");
+        ipucuLbl.setWrapText(true);
+        ipucuLbl.setMinHeight(Region.USE_PREF_SIZE);
         HBox filtre = satir(10,
-                lbl("Kalkış", "alan-etiket"), genislik(kalkisCb, 210),
+                kalkisLbl, genislik(kalkisCb, 210),
                 degistirBtn,
-                lbl("Varış", "alan-etiket"), genislik(varisCb, 210),
+                varisLbl, genislik(varisCb, 210),
                 araBtn, esnek(),
-                lbl("Büyük/küçük harf duyarsız eşleşme", "kucuk-soluk"));
+                ipucuLbl);
 
         VBox baslikSol = new VBox(3, lbl("Rota Arama", "kart-baslik"), altBaslikLbl);
         HBox baslikSatir = satir(10, baslikSol, esnek(), sonucSayiRozet);

@@ -1,11 +1,10 @@
 package airbridge.datastructures;
 
 import airbridge.DosyaYoneticisi;
+import airbridge.YolcuKurallari;
 import airbridge.model.YolcuNode;
 import java.util.Iterator;
-import java.util.Locale;
 import java.util.NoSuchElementException;
-import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
@@ -18,8 +17,12 @@ public class YolcuBagliListe implements Iterable<YolcuNode> {
         BASARILI("Yolcu kaydi olusturuldu."),
         BOS_ALAN("Lutfen tum alanlari doldurun."),
         GECERSIZ_KARAKTER("Alanlarda ';' karakteri kullanilamaz."),
+        GECERSIZ_KIMLIK("TC 11 rakam, pasaport 6-9 harf veya rakam olmali."),
+        GECERSIZ_BILET("Bilet no 2-20 karakter; yalniz harf, rakam ve '-' olabilir."),
+        GECERSIZ_KOLTUK("Koltuk 1A-12F arasinda olmali (ornek 7C)."),
         KOLTUK_DOLU("Bu koltuk bu ucusta zaten dolu."),
-        YOLCU_ZATEN_VAR("Bu TC/Pasaport veya bilet no ile bu ucusta zaten bir yolcu var.");
+        YOLCU_ZATEN_VAR("Bu TC/Pasaport veya bilet no ile bu ucusta zaten bir yolcu var."),
+        KAYIT_HATASI("Yolcu dosyaya yazilamadi, kayit eklenmedi.");
 
         private final String mesaj;
 
@@ -39,22 +42,34 @@ public class YolcuBagliListe implements Iterable<YolcuNode> {
     }
 
     // Yeni yolcuyu dogrular, listenin sonuna ekler ve yolcular.abg dosyasina kaydeder.
-    // Bos alan, ';' karakteri, dolu koltuk veya ayni kimlik varsa eklemez ve nedenini doner.
+    // Bos alan, ';' karakteri, gecersiz kimlik/bilet/koltuk, dolu koltuk veya ayni kimlik varsa eklemez ve nedenini doner.
+    // Dosyaya yazilamazsa (okunamayan dosya, erisim yok) yolcu eklenmez, KAYIT_HATASI doner.
     public EklemeSonucu yolcuEkleDetayli(String tcNo, String adSoyad, String biletNo, String koltukNo, String ucusKodu) {
         String tc = temizle(tcNo);
         String ad = temizle(adSoyad);
         String bilet = temizle(biletNo);
-        // Locale.ROOT: Turkce sistemde "1i" -> "1İ" olmasin
-        String koltuk = temizle(koltukNo).toUpperCase(Locale.ROOT);
+        String koltukHam = temizle(koltukNo);
         String kod = (ucusKodu == null) ? "" : ucusKodu;
+        String[] alanlar = {tc, ad, bilet, koltukHam, kod};
 
-        if (Stream.of(tc, ad, bilet, koltuk, kod).anyMatch(String::isEmpty)) {
+        if (bosAlanVarMi(alanlar)) {
             return EklemeSonucu.BOS_ALAN;
         }
 
         // ';' dosyada alan ayiraci, iceren kayit program yeniden acilinca kaybolurdu
-        if (Stream.of(tc, ad, bilet, koltuk, kod).anyMatch(alan -> alan.contains(";"))) {
+        if (noktaliVirgulVarMi(alanlar)) {
             return EklemeSonucu.GECERSIZ_KARAKTER;
+        }
+
+        if (!YolcuKurallari.kimlikGecerliMi(tc)) {
+            return EklemeSonucu.GECERSIZ_KIMLIK;
+        }
+        if (!YolcuKurallari.biletGecerliMi(bilet)) {
+            return EklemeSonucu.GECERSIZ_BILET;
+        }
+        String koltuk = YolcuKurallari.koltukNormalle(koltukHam);
+        if (koltuk == null) {
+            return EklemeSonucu.GECERSIZ_KOLTUK;
         }
 
         EklemeSonucu cakisma = cakismaKontrolEt(tc, bilet, koltuk);
@@ -63,8 +78,11 @@ public class YolcuBagliListe implements Iterable<YolcuNode> {
         }
 
         YolcuNode yeniYolcu = new YolcuNode(tc, ad, bilet, koltuk, kod);
+        // once dosyaya yazilir: yazilamazsa yolcu listeye hic girmez, ekran "eklendi" demez
+        if (!DosyaYoneticisi.yolcuyuDosyayaEkle(yeniYolcu)) {
+            return EklemeSonucu.KAYIT_HATASI;
+        }
         sonaEkle(yeniYolcu);
-        DosyaYoneticisi.yolcuyuDosyayaEkle(yeniYolcu);
         return EklemeSonucu.BASARILI;
     }
 
@@ -102,6 +120,24 @@ public class YolcuBagliListe implements Iterable<YolcuNode> {
         return (deger == null) ? "" : deger.strip();
     }
 
+    private static boolean bosAlanVarMi(String[] alanlar) {
+        for (String alan : alanlar) {
+            if (alan.isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean noktaliVirgulVarMi(String[] alanlar) {
+        for (String alan : alanlar) {
+            if (alan.contains(";")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // Dugumu listenin sonuna baglar (dosyaya yazmaz)
     private void sonaEkle(YolcuNode yeniYolcu) {
         // liste bossa ilk yolcu head
@@ -120,7 +156,12 @@ public class YolcuBagliListe implements Iterable<YolcuNode> {
 
     // Verilen koltukta bu ucusta oturan bir yolcu var mi kontrol eder
     public boolean koltukDoluMu(String koltukNo) {
-        return stream().anyMatch(yolcu -> yolcu.koltukNo.equalsIgnoreCase(koltukNo));
+        for (YolcuNode yolcu = head; yolcu != null; yolcu = yolcu.next) {
+            if (yolcu.koltukNo.equalsIgnoreCase(koltukNo)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // TC/pasaport no veya bilet no ile yolcuyu bulup listeden koparir
@@ -152,32 +193,40 @@ public class YolcuBagliListe implements Iterable<YolcuNode> {
 
     // TC/pasaport no veya bilet no ile yolcuyu bulur, yoksa null doner
     public YolcuNode yolcuAra(String aranan) {
-        return stream()
-                .filter(yolcu -> yolcu.kimligiEslesir(aranan))
-                .findFirst()
-                .orElse(null);
+        for (YolcuNode yolcu = head; yolcu != null; yolcu = yolcu.next) {
+            if (yolcu.kimligiEslesir(aranan)) {
+                return yolcu;
+            }
+        }
+        return null;
     }
 
     // Ucustaki toplam yolcu sayisi
     public int yolcuSayisi() {
-        return (int) stream().count();
+        int sayi = 0;
+        for (YolcuNode yolcu = head; yolcu != null; yolcu = yolcu.next) {
+            sayi++;
+        }
+        return sayi;
     }
 
     // Ucustaki tum yolculari alt alta ekrana yazdirir
     public void yolculariGoster() {
-        YolcuNode[] yolcular = stream().toArray(YolcuNode[]::new);
-
-        if (yolcular.length == 0) {
+        if (head == null) {
             System.out.println("Bu ucusa kayitli yolcu bulunmamaktadir.");
             return;
         }
 
-        IntStream.range(0, yolcular.length).forEach(i -> System.out.println((i + 1) + ") "
-                + yolcular[i].adSoyad
-                + " | TC/Pasaport: " + yolcular[i].tcNo
-                + " | Bilet: " + yolcular[i].biletNo
-                + " | Koltuk: " + yolcular[i].koltukNo
-                + " | Ucus: " + yolcular[i].ucusKodu));
+        int sira = 1;
+        for (YolcuNode yolcu = head; yolcu != null; yolcu = yolcu.next) {
+            System.out.println(sira + ") "
+                    + yolcu.adSoyad
+                    + " | TC/Pasaport: " + yolcu.tcNo
+                    + " | Bilet: " + yolcu.biletNo
+                    + " | Koltuk: " + yolcu.koltukNo
+                    + " | Ucus: " + yolcu.ucusKodu);
+            sira++;
+        }
     }
 
     // Listeyi bastan sona gezen iterator; for-each dongusu bunu kullanir
